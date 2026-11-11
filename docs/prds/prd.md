@@ -1,11 +1,12 @@
 # Searchis V1 产品需求文档（PRD）
 
-> 文档版本：v0.4  
+> 文档版本：v0.5  
 > 产品版本：V1 / MVP（v0.4 增补：文件模板、分组、视觉定版）  
 > 状态：待评审  
-> 更新日期：2026-10-15  
+> 更新日期：2026-11-11  
 > 依据：`docs/inital-workflow/character/PM.md`、仓库根目录前端源码 `src/`（交互设计基线，原 `front-baseline/` 已并入仓库根目录）  
 > v0.4 增补依据：`docs/prds/file-templates-ui-requirements.md`（需求结论与视觉规范）、`docs/prds/file-templates-ui-theme-preview.html`（定版主题预览）、`docs/research/xlsx-clipboard-spike.md`（xlsx 剪贴板预研）
+> v0.5 变更（2026-11-11，人工批准）：桌面运行时由 Tauri 2 改为 Rust + gpui-kit；运行环境由 KDE Plasma 6 X11 会话改为 KDE Plasma 6 Wayland 会话；删除 KDE 全局菜单（A-08、FR-KDE-01/02、AC-16/17、D-10、E-19/20），应用级命令由系统托盘菜单（FR-TRAY-01）、窗口内入口与快捷键承接；自动粘贴改为 KWin `fake_input`，带格式复制改为 Wayland `ext_data_control_v1`。依据：`docs/gpui-migration/01-spike-report.md`、`02-migration-plan.md`；实施：SpecFlow change `phase11-gpui-wayland`。
 
 ## 1. 文档目的
 
@@ -17,31 +18,32 @@
 
 | 编号 | 结论 | 影响 | 状态 |
 |---|---|---|---|
-| A-01 | V1 仅适配本机 Arch Linux、KDE Plasma 6 与 X11 会话 | 全局快捷键、窗口激活、自动粘贴、开机启动和打包均采用 Linux/KDE/X11 能力 | 已确认 |
+| A-01 | V1 仅适配本机 Arch Linux、KDE Plasma 6 与 Wayland 会话（v0.5，原 X11 会话） | 全局快捷键（KGlobalAccel）、检索窗口（wlr-layer-shell）、自动粘贴（KWin `fake_input`）、剪贴板（`ext_data_control_v1`）、开机启动和打包均采用 Linux/KDE/Wayland 能力 | 已确认（v0.5） |
 | A-02 | 产品为单机、单用户、本地应用；不建设账户、服务端、云同步或跨设备同步 | 数据与设置只保存在用户本机 | 已确认 |
 | A-03 | 条目分为“文本片段”和“文件模板”两类。文本片段正文为 UTF-8 纯文本，可选语言标记仅用于语法高亮；文件模板为任意本地文件，由外部软件编辑 | 应用不内置富文本编辑器，不在界面中渲染 Markdown 或预览文件内容；Markdown 只在“带格式复制”时转换为剪贴板 HTML（v0.4 修订） | 已确认 |
 | A-04 | 全局呼出快捷键默认使用 `Alt + O`，并允许用户修改 | 新组合键注册失败时不得覆盖当前有效快捷键 | 已确认 |
 | A-05 | V1 支持最多 10,000 条未删除片段，单条正文最大 100 KB | 作为 V1 容量和性能验收基线 | 已确认 |
 | A-06 | 回收站支持手动清空和可配置的自动清理；自动清理默认关闭 | 自动清理周期仅允许关闭、7 天、30 天或 90 天 | 已确认 |
 | A-07 | 不采集系统剪贴板历史；仅管理用户主动创建或导入的内容 | 降低隐私范围 | 已确认 |
-| A-08 | 支持 KDE Plasma 全局菜单（Global Menu 小部件），采用 FR-KDE-01 定义的五组菜单 | 应用菜单需通过 KDE 可识别的 D-Bus AppMenu 协议导出 | 已确认 |
+| A-08 | ~~支持 KDE Plasma 全局菜单（Global Menu 小部件），采用 FR-KDE-01 定义的五组菜单~~ v0.5 删除：不再支持 KDE 全局菜单 | 不再导出 D-Bus AppMenu；应用级命令由系统托盘菜单（FR-TRAY-01）、窗口内入口与快捷键承接 | 已确认（v0.5） |
 | A-09 | 不提供任何操作音效、音效设置或音频资源 | 现有前端源码中的音效控件和配置必须删除 | 已确认 |
 | A-10 | V1 只交付可执行文件，不提供 PKGBUILD、安装包或应用内自动更新 | 发布说明只包含运行依赖、校验值和启动方式 | 已确认 |
 | A-11 | 本地数据只使用项目选定数据库自身的加密能力，不依赖 KWallet 或 Secret Service | 加密密钥由应用本地管理 | 已确认 |
 | A-12 | JSON 备份使用明文格式，不增加密码或备份文件加密 | 含敏感片段时仍执行导出前二次确认 | 已确认 |
-| A-13 | 保留仓库根目录前端基线（原 `front-baseline/`）中定义的 6 步首次使用向导 | 向导按 Arch Linux/KDE/X11 能力重新实现 | 已确认 |
+| A-13 | 保留仓库根目录前端基线（原 `front-baseline/`）中定义的 6 步首次使用向导 | 向导按 Arch Linux/KDE/Wayland 能力重新实现（v0.5） | 已确认 |
 | A-14 | 文件模板以明文文件存放在应用数据目录的 `templates/` 下，元数据存入加密数据库 | 文件模板不受数据库加密保护，因此不支持“敏感”标记；设置页必须明示 | 已确认（v0.4） |
 | A-15 | 分组为最多 3 层的树，文本片段与文件模板共用；磁盘目录与分组树一一对应 | 分组的增删改移同步到 `templates/` 目录；标签继续保留 | 已确认（v0.4） |
 | A-16 | 单个文件模板最大 20 MB；文本片段与文件模板合计最多 10,000 条未删除条目 | 作为 v0.4 容量验收基线 | 已确认（v0.4） |
 | A-17 | 视觉定版为浅色“植物”与深色“暖炭”两套不透明主题，废弃液态玻璃 | 去除全部 `backdrop-filter`；规范见 `file-templates-ui-requirements.md` 第二部分第 6 节 | 已确认（v0.4） |
+| A-18 | 桌面运行时为 Rust + gpui-kit（锁定确切版本），单进程常驻；不依赖 WebView 与 Node 工具链 | 全部界面以 gpui-kit 实现；迁移完成前，Tauri 版 `src/` 仍作交互参考 | 已确认（v0.5） |
 
-研发不得把 Arch Linux、KDE Plasma 6、X11 之外的平台兼容，或任何云端能力，纳入 V1 实现。
+研发不得把 Arch Linux、KDE Plasma 6 Wayland 会话之外的平台兼容，或任何云端能力，纳入 V1 实现。
 
 ## 3. 产品定义
 
 ### 3.1 一句话定义
 
-Searchis 是一款运行于本机 Arch Linux、KDE Plasma 6、X11 会话的文本片段与文件模板管理工具。用户通过全局快捷键呼出检索窗口，输入 Key，选中结果后将预先保存的文本或带格式的文件内容写入剪贴板，并按配置决定是否向呼出前的应用发送粘贴指令；文件模板还可以一键导出副本或用外部软件打开。
+Searchis 是一款运行于本机 Arch Linux、KDE Plasma 6 Wayland 会话的文本片段与文件模板管理工具。用户通过全局快捷键呼出检索窗口，输入 Key，选中结果后将预先保存的文本或带格式的文件内容写入剪贴板，并按配置决定是否向呼出前的应用发送粘贴指令；文件模板还可以一键导出副本或用外部软件打开。
 
 ### 3.2 用户问题
 
@@ -68,7 +70,7 @@ Searchis 是一款运行于本机 Arch Linux、KDE Plasma 6、X11 会话的文�
 
 - 系统剪贴板历史采集。
 - 用户账户、云同步、跨设备同步、团队共享与远程权限管理；以上能力不进入当前或后续已规划范围。
-- Arch Linux + KDE Plasma 6 + X11 之外的 Linux 发行版、桌面环境、显示协议及其他操作系统。
+- Arch Linux + KDE Plasma 6 Wayland 会话之外的 Linux 发行版、桌面环境、显示协议（含 X11 会话，v0.5）及其他操作系统。
 - 内置富文本编辑器、内置 Markdown/表格编辑器，以及在界面中渲染 Markdown 或预览文件内容（v0.4：文件与 Markdown 本身已不再是非目标）。
 - xlsx 带格式复制时保留公式（v0.4 仅复制格式和值，见 FR-FMT-03）。
 - 文件模板的全文检索。
@@ -121,9 +123,9 @@ Searchis 是一款运行于本机 Arch Linux、KDE Plasma 6、X11 会话的文�
 | Tag / 标签 | 用于管理视图筛选的分类字符串 |
 | 检索窗口 | 通过全局快捷键呼出的置顶窗口 |
 | 管理窗口 | 用于新增、编辑、筛选、删除和恢复片段的主窗口 |
-| 自动粘贴 | 写入系统剪贴板后，向呼出前的前台应用发送一次 `Ctrl + V` |
+| 自动粘贴 | 写入系统剪贴板并关闭检索窗口、焦点回到呼出前的前台应用后，通过 KWin `fake_input` 发送一次 `Ctrl + V`（v0.5） |
 | 仅复制 | 只写入系统剪贴板，不发送粘贴按键 |
-| KDE 全局菜单 | 由 Plasma Global Menu 小部件展示的应用菜单，通过 D-Bus AppMenu 协议导出；不是全局快捷键或系统托盘菜单 |
+| 系统托盘菜单 | 通过 StatusNotifierItem（SNI）显示在 Plasma 系统托盘中的 Searchis 菜单（v0.5，取代已删除的 KDE 全局菜单） |
 | 敏感片段 | 在列表和预览中默认不展示正文的片段 |
 | 回收站 | 保存已软删除片段的视图；其中片段不参与正常检索 |
 
@@ -149,7 +151,7 @@ flowchart TD
     K -- Enter --> M[仅复制并关闭窗口]
     K -- Ctrl+Enter / Ctrl+数字 --> L[写入系统剪贴板]
     K -- Esc --> N[关闭检索窗口且不修改使用数据]
-    L --> O{自动粘贴开启且 X11 自动化能力可用}
+    L --> O{自动粘贴开启且按键注入能力可用}
     O -- 是 --> P[激活呼出前应用并发送 Ctrl+V]
     O -- 否 --> Q[提示已复制或环境能力不可用]
     P --> R[使用次数加 1并记录时间]
@@ -201,14 +203,14 @@ flowchart TD
 
 #### FR-ONB-01 首次使用向导
 
-首次启动且本地不存在 `onboardingCompletedAt` 时，应用必须展示 6 步向导：产品说明、全局快捷键、Arch Linux/KDE/X11 环境检查、创建首条片段、检索演练、完成。
+首次启动且本地不存在 `onboardingCompletedAt` 时，应用必须展示 6 步向导：产品说明、全局快捷键、Arch Linux/KDE/Wayland 环境检查、创建首条片段、检索演练、完成。
 
 #### FR-ONB-02 运行环境与能力检测
 
-- 应用必须检测当前发行版、KDE Plasma 主版本、X11 会话、KGlobalAccel D-Bus 服务、系统剪贴板和 X11 键盘事件注入能力。
+- 应用必须检测当前发行版、KDE Plasma 主版本、Wayland 会话、KGlobalAccel D-Bus 服务、系统剪贴板（`ext_data_control_v1`）和 KWin `fake_input` 按键注入能力（含授权状态）（v0.5）。
 - 检测结果必须来自当前运行环境，不得使用固定“可用”文案。
-- 发行版、桌面环境或显示协议不符合 A-01 时，应用必须显示检测值和 V1 支持基线；不承诺自动粘贴与全局菜单可用。
-- X11 键盘事件注入不可用时，Enter 退化为“仅复制并关闭”，并显示环境能力提示。
+- 发行版、桌面环境或显示协议不符合 A-01 时，应用必须显示检测值和 V1 支持基线；不承诺自动粘贴可用。
+- 按键注入不可用时，自动粘贴退化为“仅复制并关闭”，并显示环境能力提示。
 - 剪贴板写入失败时不得增加 `usageCount`。
 
 #### FR-ONB-03 向导完成
@@ -321,10 +323,10 @@ v0.4 起按选中条目类型区分行为（Enter / Ctrl+Enter 的语义已于 c
 
 一次粘贴操作按以下顺序执行：
 
-1. 保存呼出前的前台应用标识。
+1. （v0.5）不再记录呼出前的前台应用标识：检索窗口关闭后由 KWin 将焦点还给呼出前的应用。
 2. 将片段正文写入系统剪贴板；文件模板改为写入 FR-FMT 定义的多格式剪贴板内容。
-3. 写入成功后，根据 `autoPaste` 和 X11 键盘事件注入能力决定是否发送粘贴指令。
-4. 自动粘贴时通过 KDE/X11 窗口能力激活步骤 1 的应用，再发送一次 `Ctrl + V`。
+3. 写入成功后，根据 `autoPaste` 和 `fake_input` 按键注入能力决定是否发送粘贴指令。
+4. 自动粘贴时先关闭检索窗口，待焦点回到呼出前的应用后，通过应用启动时建立的常驻 `fake_input` 设备发送一次 `Ctrl + V`。
 5. 复制成功后，以单次原子更新将 `usageCount + 1` 并写入 `lastUsedAt`。
 6. 关闭窗口或按“仅复制”规则保留窗口。
 
@@ -382,21 +384,17 @@ v0.4 起设置从弹窗改为管理窗口内的设置视图，左栏分节导航
 
 开机启动使用 XDG Autostart `.desktop` 条目。状态必须读取实际文件及其启用状态；切换失败时恢复旧值并显示错误。
 
-### 7.7 KDE Plasma 全局菜单
+### 7.7 系统托盘菜单（v0.5，取代 KDE Plasma 全局菜单）
 
-#### FR-KDE-01 菜单导出
+> FR-KDE-01、FR-KDE-02 于 v0.5 删除（Wayland 下不再导出 D-Bus AppMenu）。
 
-- 应用必须通过 KDE Plasma 6 可识别的 D-Bus AppMenu 协议导出应用菜单，使 Plasma Global Menu 小部件可以展示菜单项。
-- 菜单至少包含：`Searchis > 显示检索窗口 / 显示管理窗口 / 设置 / 退出`、`文件 > 新建片段 / 导入 / 导出`、`编辑 > 编辑当前片段 / 复制当前片段`、`视图 > 检索窗口 / 管理窗口 / 回收站`、`帮助 > 快捷键 / 关于`。
+#### FR-TRAY-01 托盘图标与菜单
+
+- 应用必须通过 StatusNotifierItem（SNI）在 Plasma 系统托盘注册图标；左键点击显示管理窗口。
+- 托盘菜单至少包含：显示检索窗口、显示管理窗口、新建片段、设置、关于、退出。
 - 菜单动作必须复用应用内同一业务命令，不得维护第二套保存、删除、导入或导出逻辑。
-- 依赖当前片段的菜单项在无选中项时必须处于禁用状态；视图类菜单项必须同步当前选中状态。
-
-#### FR-KDE-02 可用性与降级
-
-- 未安装或未启用 Plasma Global Menu 小部件时，应用内按钮与快捷键必须保持可用，不得阻止启动。
-- D-Bus 服务重启或 Plasma Shell 重启后，应用必须在 5 秒内重新注册菜单。
-- 全局菜单动作执行失败时必须保留当前数据，并显示与应用内对应动作一致的错误。
-- V1 的“全局菜单”专指 Plasma Global Menu 小部件，不包含系统托盘菜单。
+- 原全局菜单中的其他命令（导入、导出、编辑当前片段、复制当前片段、回收站、快捷键速查）由管理窗口内的入口与快捷键提供。
+- 托盘不可用（StatusNotifierWatcher 不存在或重启）时不得阻止启动；托盘服务恢复后重新注册，且不产生重复图标。
 
 ### 7.8 导入、导出与重置
 
@@ -492,7 +490,7 @@ v0.4 起设置从弹窗改为管理窗口内的设置视图，左栏分节导航
 
 #### FR-FMT-01 通用规则
 
-- 由 Searchis 进程自己持有 X11 CLIPBOARD 选区，按目标应用请求的格式提供数据，支持 `TARGETS` 和大数据量传输（INCR）。
+- 由 Searchis 进程通过 Wayland `ext_data_control_v1` 自己持有剪贴板，按目标应用请求的 MIME 类型提供数据；数据经管道传输，无分段大小限制（v0.5，原 X11 CLIPBOARD 选区）。
 - 写入成功后按 FR-PCK-03 计数、关闭窗口或自动粘贴；写入失败时不计数，显示 `FORMAT_COPY_FAILED`。
 - 已接受的限制：Searchis 退出后，剪贴板管理器（Klipper）通常只保留纯文本，富文本格式会丢失。
 
@@ -721,13 +719,13 @@ stateDiagram-v2
 
 ### AC-03 自动粘贴成功
 
-**Given** 应用运行于 Arch Linux、KDE Plasma 6、X11 会话，自动粘贴开启且 X11 键盘事件注入可用，当前片段正文为 `hello`  
+**Given** 应用运行于 Arch Linux、KDE Plasma 6 Wayland 会话，自动粘贴开启且 `fake_input` 按键注入可用，当前片段正文为 `hello`  
 **When** 用户在检索窗口选中片段并按 Enter  
 **Then** 系统剪贴板为 `hello`，呼出前应用收到一次 `Ctrl+V`，`usageCount` 只增加 1，检索窗口关闭。
 
-### AC-04 X11 自动化能力不可用
+### AC-04 按键注入能力不可用
 
-**Given** 自动粘贴开启但 X11 键盘事件注入不可用  
+**Given** 自动粘贴开启但 `fake_input` 按键注入不可用（未授权或协议不存在）  
 **When** 用户按 Enter  
 **Then** 正文成功写入剪贴板，不发送 `Ctrl+V`，显示环境能力提示，`usageCount` 增加 1。
 
@@ -797,17 +795,15 @@ stateDiagram-v2
 **When** 应用完全退出并重新启动  
 **Then** 主题为浅色，最多展示 50 条结果。
 
-### AC-16 KDE 全局菜单注册
+### AC-16 系统托盘菜单（v0.5，取代原 KDE 全局菜单注册）
 
-**Given** 应用运行于 Arch Linux、KDE Plasma 6、X11 会话，且 Plasma Global Menu 小部件已启用  
-**When** Searchis 主窗口获得焦点  
-**Then** 小部件展示 FR-KDE-01 定义的菜单；点击“显示检索窗口”后执行与应用内入口相同的命令。
+**Given** 应用运行于 Arch Linux、KDE Plasma 6 Wayland 会话，系统托盘可用  
+**When** 用户打开 Searchis 托盘菜单并点击“显示检索窗口”  
+**Then** 菜单包含 FR-TRAY-01 定义的菜单项，点击后执行与应用内入口相同的命令。
 
-### AC-17 KDE 全局菜单降级与恢复
+### AC-17 （v0.5 删除：KDE 全局菜单降级与恢复）
 
-**Given** Plasma Global Menu 小部件未启用，或 Plasma Shell 在应用运行期间重启  
-**When** 用户继续使用应用，或 Plasma Shell 恢复  
-**Then** 应用内入口始终可用；Plasma Shell 恢复后 5 秒内重新显示 Searchis 菜单，且不产生重复菜单项。
+托盘不可用时的降级要求见 FR-TRAY-01 最后一条与 E-20。
 
 ### AC-18 手动清空回收站
 
@@ -949,7 +945,7 @@ stateDiagram-v2
 | NFR-PERF-06 | 带格式复制（v0.4） | 1 MB 以内的 md、5,000 个单元格以内的 xlsx，从按键到剪贴板可供粘贴，p95 ≤ 500 ms |
 | NFR-PERF-07 | 目录扫描（v0.4） | 2,000 个模板文件、无变化时扫描 ≤ 2 s，且不阻塞管理窗口交互 |
 
-性能测试必须注明 CPU、内存、Arch Linux 软件包快照日期、Linux 内核版本、KDE Plasma 版本、X11 会话、冷启动/热启动状态和样本数；每项至少执行 100 次。
+性能测试必须注明 CPU、内存、Arch Linux 软件包快照日期、Linux 内核版本、KDE Plasma 版本、Wayland 会话、冷启动/热启动状态和样本数；每项至少执行 100 次。
 
 ### 11.2 可靠性与数据完整性
 
@@ -995,12 +991,14 @@ stateDiagram-v2
 
 v0.4 新增：`GROUP_NAME_INVALID`、`GROUP_NAME_CONFLICT`、`GROUP_DEPTH_EXCEEDED`、`TEMPLATE_TOO_LARGE`、`TEMPLATE_FS_FAILED`、`TEMPLATE_FILE_MISSING`、`TEMPLATE_OPEN_FAILED`、`TEMPLATE_RECONCILE_PENDING`、`FORMAT_COPY_FAILED`、`FORMAT_COPY_TOO_LARGE`、`EXPORT_FILE_FAILED`、`BACKUP_ARCHIVE_INVALID`。
 
+v0.5：`X11_AUTOMATION_UNAVAILABLE` 保留原编码（避免数据与代码迁移），含义改为“`fake_input` 按键注入不可用”；`DBUS_APPMENU_REGISTRATION_FAILED` 废弃。
+
 ### 11.6 平台兼容基线
 
-- 唯一发布目标为 Arch Linux、KDE Plasma 6、X11 会话。
-- 当前验收机基线为 Linux `7.0.12-arch1-1`、KDE Plasma `6.7.0`、X11；正式验收时必须重新记录完整软件包快照。
-- KDE Plasma 6 的小版本升级不得绕过自动化测试；KGlobalAccel、D-Bus AppMenu、XDG Autostart、剪贴板和 X11 自动粘贴必须分别执行一次集成测试。
-- KDE Wayland、其他桌面环境、其他 Linux 发行版及其他操作系统不属于 V1 验收范围。
+- 唯一发布目标为 Arch Linux、KDE Plasma 6 Wayland 会话（v0.5）。
+- 当前验收机基线为 Linux `7.2.11-arch1-1`、KDE Plasma `6.8.1`、Wayland、fcitx5（由 KWin 作为 Wayland 输入法启动）；正式验收时必须重新记录完整软件包快照。
+- KDE Plasma 6 的小版本升级不得绕过自动化测试；KGlobalAccel、系统托盘（SNI）、XDG Autostart、剪贴板（`ext_data_control_v1`）、检索窗口（wlr-layer-shell）和 `fake_input` 自动粘贴必须分别执行一次集成测试（可在私有 D-Bus + 嵌套 `kwin_wayland --virtual` 中执行）。
+- KDE X11 会话、其他桌面环境、其他 Linux 发行版及其他操作系统不属于 V1 验收范围（v0.5）。
 - V1 只交付可执行文件。发布目录必须包含可执行文件、SHA-256 校验值、运行依赖列表和启动命令；不提供 PKGBUILD、安装包或应用内自动更新。
 
 ## 12. 边界情况清单
@@ -1020,13 +1018,13 @@ v0.4 新增：`GROUP_NAME_INVALID`、`GROUP_NAME_CONFLICT`、`GROUP_DEPTH_EXCEED
 | E-11 | 导入数组中存在重复 ID 或 Key | 校验阶段拒绝或进入明确冲突处理，不执行部分导入 |
 | E-12 | 磁盘空间不足 | 事务失败并回滚，保留未保存表单 |
 | E-13 | 数据库密钥文件缺失、权限不是 `0600` 或无法读取 | 不创建或打开明文数据库；进入错误状态并提供修复权限或恢复密钥的说明 |
-| E-14 | X11 键盘事件注入能力在运行期间失效 | 下一次粘贴实时检测并退化为仅复制 |
+| E-14 | `fake_input` 按键注入能力在运行期间失效（v0.5） | 下一次粘贴实时检测并退化为仅复制 |
 | E-15 | 敏感正文被检索命中 | 可返回该片段，但列表不展示命中正文 |
 | E-16 | 输入法处于组合态 | 不执行 J/K/Enter 全局结果操作 |
 | E-17 | 导出路径无写权限 | 显示导出失败，原数据不受影响 |
 | E-18 | 系统时间回拨 | ID 与幂等键不得依赖毫秒时间戳唯一性 |
-| E-19 | Plasma Global Menu 小部件未安装或未启用 | 应用内菜单、按钮与快捷键继续可用 |
-| E-20 | Plasma Shell 或 D-Bus AppMenu Registrar 重启 | 5 秒内重新注册，且不产生重复菜单项 |
+| E-19 | （v0.5 删除）Plasma Global Menu 相关场景不再适用 | — |
+| E-20 | 系统托盘服务（StatusNotifierWatcher）不存在或重启（v0.5） | 不阻止启动；托盘服务恢复后重新注册图标，且不产生重复图标 |
 | E-21 | 文件模板正在被外部软件打开时被重命名或移动 | 照常执行文件操作；外部软件后续保存产生的新文件由下次扫描识别 |
 | E-22 | 模板目录被整体删除或不可写 | 启动时重建空模板目录；无法创建时文件模板功能显示 `TEMPLATE_FS_FAILED`，文本片段不受影响 |
 | E-23 | 文件名含不能作为文件名的字符（如 `/`） | 按 FR-TPL-02 清洗；标题保持用户输入 |
@@ -1052,9 +1050,9 @@ V1 不接入远程分析。仅允许在本地保存不含用户内容的诊断�
 
 ### 14.1 必须交付
 
-- Arch Linux、KDE Plasma 6、X11 应用壳与后台常驻能力。
-- KGlobalAccel 全局快捷键、运行环境检测、检索窗口、复制与 X11 自动粘贴。
-- KDE Plasma Global Menu 的 D-Bus AppMenu 菜单导出与重注册。
+- Arch Linux、KDE Plasma 6 Wayland 应用壳（Rust + gpui-kit，单进程）与后台常驻能力（v0.5）。
+- KGlobalAccel 全局快捷键、运行环境检测、检索窗口（wlr-layer-shell）、复制与 `fake_input` 自动粘贴（v0.5）。
+- 系统托盘菜单（FR-TRAY-01，v0.5 取代 KDE 全局菜单）。
 - 本地数据库、加密、Schema 迁移和检索索引。
 - 片段 CRUD、置顶、敏感标记、标签、别名、回收站。
 - v0.4：分组、文本片段语言标记与高亮、文件模板管理与目录扫描、带格式复制、导出、zip 备份、植物 / 暖炭视觉主题。
@@ -1065,7 +1063,7 @@ V1 不接入远程分析。仅允许在本地保存不含用户内容的诊断�
 ### 14.2 发布门槛
 
 1. 本文档全部 P0 验收项通过。
-2. 数据写入、导入回滚、Key 唯一性、X11 自动化能力退化路径具备自动化测试。
+2. 数据写入、导入回滚、Key 唯一性、`fake_input` 按键注入能力退化路径（v0.5）具备自动化测试。
 3. 10,000 条数据规模下满足 NFR 性能指标。
 4. 无已知会造成片段明文泄露、数据损坏或不可恢复删除的问题。
 5. 可执行文件首次启动、依赖缺失提示、替换版本、数据目录保留与手动清理路径完成实机验证。
@@ -1163,9 +1161,13 @@ V1 不接入远程分析。仅允许在本地保存不含用户内容的诊断�
 
 - [ ] 任务拆分见 SpecFlow change `.specflow/changes/phase10-file-templates/`（Delta Spec 与 `contracts/20～24-*.md`），本节不重复列出。
 
+### Phase 11：Rust + gpui-kit 重写与 KDE Wayland 迁移（v0.5）
+
+- [ ] 任务拆分见 SpecFlow change `.specflow/changes/phase11-gpui-wayland/`（Delta Spec 与 `contracts/30～37-*.md`），本节不重复列出。Phase 0～9 的任务清单保留为历史记录，其中 X11 / D-Bus AppMenu 相关条目已由 v0.5 取代。
+
 ## 16. 需求优先级
 
-- **P0**：FR-ONB、FR-SNP、FR-SCH、FR-PCK、FR-MGT、FR-SET、FR-KDE、FR-DAT 与第 11 节全部要求。
+- **P0**：FR-ONB、FR-SNP、FR-SCH、FR-PCK、FR-MGT、FR-SET、FR-TRAY（v0.5，取代 FR-KDE）、FR-DAT 与第 11 节全部要求。
 - **P1**：本地诊断指标、示例数据重置。
 - **P0（v0.4）**：FR-GRP、FR-TPL、FR-FMT、FR-EXP、FR-VIS 及 AC-21 至 AC-38。
 - **P2 / 后续版本候选**：xlsx 公式复制、文件模板全文检索、剪贴板自动恢复、动态变量。云同步、跨设备同步和其他操作系统不在已规划范围。
@@ -1183,7 +1185,7 @@ V1 不接入远程分析。仅允许在本地保存不含用户内容的诊断�
 | D-07 | 保留 6 步首次使用向导。 |
 | D-08 | 不实现操作音效，并从界面、配置和资源中删除音效能力。 |
 | D-09 | 全局呼出快捷键允许修改，默认值为 `Alt + O`。 |
-| D-10 | KDE 全局菜单采用 FR-KDE-01 定义的五组菜单。 |
+| D-10 | ~~KDE 全局菜单采用 FR-KDE-01 定义的五组菜单。~~ v0.5 由 D-20 取代。 |
 | D-11 | 条目分为文本片段与文件模板；不内置编辑器与渲染引擎，文件由外部软件编辑（2026-10-15）。 |
 | D-12 | 文件模板明文存放于 `<应用数据目录>/templates/`，元数据加密；文件模板不支持敏感标记（2026-10-15）。 |
 | D-13 | 分组最多 3 层；目录与分组树一一对应，包括只有文本片段的分组；外部新建的子目录自动成为分组（2026-10-15）。 |
@@ -1192,3 +1194,6 @@ V1 不接入远程分析。仅允许在本地保存不含用户内容的诊断�
 | D-16 | xlsx 带格式复制只带格式和值，不带公式；主格式为 `XML Spreadsheet`（2026-10-15，预研结论）。 |
 | D-17 | 废弃液态玻璃，改为浅色“植物”+ 深色“暖炭”不透明主题；两套强调色不同（鼠尾草绿 / 陶土色）；Playfair Display 与 Source Sans 3 拉丁子集随包发货，中文退回系统 Noto CJK；快搜窗口保留透明窗口以显示圆角（2026-10-15）。 |
 | D-18 | 快搜窗口 Enter 为仅复制、Ctrl+Enter 为复制并自动粘贴；`autoPaste=false` 时 Ctrl+Enter 退化为仅复制（2026-10-15）。 |
+| D-19 | 桌面运行时改为 Rust + gpui-kit；运行环境改为 KDE Plasma 6 Wayland 会话，X11 会话不再支持（2026-11-11，原型验证见 `docs/gpui-migration/01-spike-report.md`）。 |
+| D-20 | 删除 KDE 全局菜单；应用级命令由系统托盘菜单（FR-TRAY-01）、窗口内入口与快捷键承接（2026-11-11）。 |
+| D-21 | 自动粘贴改为 KWin `fake_input`（常驻设备、非按键预热、`.desktop` 授权），不再记录与校验目标窗口；带格式复制改为 `ext_data_control_v1` 持有剪贴板；保留错误码 `X11_AUTOMATION_UNAVAILABLE` 的编码（2026-11-11）。 |

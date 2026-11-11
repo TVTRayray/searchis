@@ -1,0 +1,175 @@
+change_id: phase11-gpui-wayland
+state: awaiting_plan_approval
+created_at: 2026-11-11T03:32:13.145Z
+updated_at: 2026-11-11T03:50:26.091Z
+specs:
+  - id: app-architecture
+    title: G1 Cargo workspace 与 searchis-core 抽取
+    state: todo
+    depends_on: []
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - .cargo/**
+      - crates/searchis-core/**
+      - src-tauri/**
+      - .gitignore
+    qa_attempts: 0
+    qa_report: null
+  - id: wayland-platform
+    title: G2 KDE Wayland 平台适配层与隔离验收
+    state: todo
+    depends_on:
+      - app-architecture
+    paths:
+      - crates/searchis-platform/**
+      - tools/acceptance/**
+      - Cargo.toml
+      - Cargo.lock
+    qa_attempts: 0
+    qa_report: null
+  - id: app-shell
+    title: G3 gpui-kit 应用外壳、主题与常驻生命周期
+    state: todo
+    depends_on:
+      - wayland-platform
+    paths:
+      - crates/searchis-app/**
+      - tools/acceptance/**
+      - Cargo.toml
+      - Cargo.lock
+      - artifacts/phase11/**
+    qa_attempts: 0
+    qa_report: null
+  - id: quick-search
+    title: G4 LayerShell 检索窗口与复制/自动粘贴
+    state: todo
+    depends_on:
+      - app-shell
+    paths:
+      - crates/searchis-app/**
+      - crates/searchis-core/src/**
+      - tools/acceptance/**
+    qa_attempts: 0
+    qa_report: null
+  - id: manager-window
+    title: G5a 管理窗口骨架：左栏、筛选、列表与回收站
+    state: todo
+    depends_on:
+      - quick-search
+    paths:
+      - crates/searchis-app/**
+      - tools/acceptance/**
+      - artifacts/phase11/**
+    qa_attempts: 0
+    qa_report: null
+  - id: snippet-editing
+    title: G5b 片段编辑器、文件模板详情与对话框
+    state: todo
+    depends_on:
+      - manager-window
+    paths:
+      - crates/searchis-app/**
+      - tools/acceptance/**
+      - Cargo.toml
+      - Cargo.lock
+      - artifacts/phase11/**
+    qa_attempts: 0
+    qa_report: null
+  - id: settings-onboarding
+    title: G6 设置视图、备份恢复、快捷键速查与首次向导
+    state: todo
+    depends_on:
+      - snippet-editing
+    paths:
+      - crates/searchis-app/**
+      - tools/acceptance/**
+      - artifacts/phase11/**
+    qa_attempts: 0
+    qa_report: null
+  - id: tauri-retirement
+    title: G7 下线 Tauri/Node 工具链与发布打包
+    state: todo
+    depends_on:
+      - settings-onboarding
+    paths:
+      - src/**
+      - src-tauri/**
+      - e2e/**
+      - public/**
+      - scripts/**
+      - packaging/**
+      - spike/**
+      - package.json
+      - package-lock.json
+      - index.html
+      - vite.config.ts
+      - tsconfig.json
+      - wdio.conf.ts
+      - README.md
+      - .gitignore
+      - .specflow/bin/**
+      - Cargo.toml
+      - Cargo.lock
+      - crates/**
+      - tools/**
+    qa_attempts: 0
+    qa_report: null
+leases: []
+history:
+  - at: 2026-11-11T03:32:13.146Z
+    event: change_created
+    detail: "PRDs: docs/prds/prd.md, docs/gpui-migration/01-spike-report.md,
+      docs/gpui-migration/02-migration-plan.md"
+  - at: 2026-11-11T03:41:22.576Z
+    event: spec_added
+    detail: app-architecture
+      paths:Cargo.toml,Cargo.lock,.cargo/**,crates/searchis-core/**,src-tauri/**,.gitignore
+  - at: 2026-11-11T03:41:22.646Z
+    event: spec_added
+    detail: wayland-platform depends_on:app-architecture
+      paths:crates/searchis-platform/**,tools/acceptance/**,Cargo.toml,Cargo.lock
+  - at: 2026-11-11T03:41:22.718Z
+    event: spec_added
+    detail: app-shell depends_on:wayland-platform
+      paths:crates/searchis-app/**,tools/acceptance/**,Cargo.toml,Cargo.lock
+  - at: 2026-11-11T03:41:22.797Z
+    event: spec_added
+    detail: quick-search depends_on:app-shell
+      paths:crates/searchis-app/**,crates/searchis-core/src/**,tools/acceptance/**
+  - at: 2026-11-11T03:41:22.877Z
+    event: spec_added
+    detail: manager-window depends_on:quick-search
+      paths:crates/searchis-app/**,tools/acceptance/**
+  - at: 2026-11-11T03:41:22.953Z
+    event: spec_added
+    detail: snippet-editing depends_on:manager-window
+      paths:crates/searchis-app/**,tools/acceptance/**,Cargo.toml,Cargo.lock
+  - at: 2026-11-11T03:41:23.030Z
+    event: spec_added
+    detail: settings-onboarding depends_on:snippet-editing
+      paths:crates/searchis-app/**,tools/acceptance/**
+  - at: 2026-11-11T03:41:23.111Z
+    event: spec_added
+    detail: tauri-retirement depends_on:settings-onboarding
+      paths:src/**,src-tauri/**,e2e/**,public/**,scripts/**,packaging/**,spike/**,package.json,package-lock.json,index.html,vite.config.ts,tsconfig.json,wdio.conf.ts,README.md,.gitignore,.specflow/bin/**,Cargo.toml,Cargo.lock,crates/**,tools/**
+  - at: 2026-11-11T03:49:08.127Z
+    event: spec_paths_added
+    detail: '{"spec":"app-shell","paths":["artifacts/phase11/**"],"reason":"Planner（规划阶段）：视觉基准与对照截图证据目录，见
+      contracts/32～36"}'
+  - at: 2026-11-11T03:49:08.209Z
+    event: spec_paths_added
+    detail: '{"spec":"manager-window","paths":["artifacts/phase11/**"],"reason":"Planner（规划阶段）：视觉基准与对照截图证据目录，见
+      contracts/32～36"}'
+  - at: 2026-11-11T03:49:08.290Z
+    event: spec_paths_added
+    detail: '{"spec":"snippet-editing","paths":["artifacts/phase11/**"],"reason":"Planner（规划阶段）：视觉基准与对照截图证据目录，见
+      contracts/32～36"}'
+  - at: 2026-11-11T03:49:08.371Z
+    event: spec_paths_added
+    detail: '{"spec":"settings-onboarding","paths":["artifacts/phase11/**"],"reason":"Planner（规划阶段）：视觉基准与对照截图证据目录，见
+      contracts/32～36"}'
+  - at: 2026-11-11T03:50:26.091Z
+    event: plan_submitted
+labels:
+  - migration

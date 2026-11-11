@@ -8,13 +8,13 @@
 
 - 项目名称：Searchis
 - 产品定位：Arch Linux 本机文本片段与文件模板的检索、复制、自动粘贴与导出工具。
-- 唯一目标环境：Arch Linux、KDE Plasma 6、X11。
+- 唯一目标环境：Arch Linux、KDE Plasma 6、Wayland 会话（PRD v0.5 / D-19，2026-11-11 人工批准；原 X11）。
 - 默认全局呼出快捷键：`Alt + O`，用户可修改。
 - 数据边界：单机、单用户、本地存储；不建设账户、服务端、云同步或跨设备同步。
 - 内容边界（PRD v0.4）：条目分为文本片段（UTF-8 纯文本，可带语言标记）与文件模板（任意文件，明文存放在 `<应用数据目录>/templates/`）。不内置富文本/Markdown/表格编辑器，不在界面中渲染 Markdown 或预览文件内容；Markdown 只在带格式复制时转换为剪贴板 HTML。
 - 交付形式：只交付可执行文件，不交付 PKGBUILD、安装包或应用内自动更新。
-- 当前前端基线：React 19、TypeScript、Vite，位于仓库根目录 `src/`；Tauri 壳位于 `src-tauri/`。
-- 当前技术基线：Tauri 2 + React 19/TypeScript/Vite + Rust + SQLite；为满足数据库自身加密约束，SQLite 必须采用 SQLCipher 加密实现，不得退化为明文 upstream SQLite。
+- 当前技术基线（v0.5）：Rust + gpui-kit（版本锁定在根 `Cargo.toml`）+ SQLite；为满足数据库自身加密约束，SQLite 必须采用 SQLCipher 加密实现，不得退化为明文 upstream SQLite。代码位于根 Cargo workspace 的 `crates/`（`searchis-core`、`searchis-platform`、`searchis-app`）。
+- 迁移期参考实现：React 版 `src/` 与 Tauri 壳 `src-tauri/` 在 change `phase11-gpui-wayland` 完成前保留，只作交互参考与回归对照，由该 change 的最后一个 slice 删除；迁移期间不得为其新增功能。
 
 ## 2. 产品硬约束
 
@@ -27,7 +27,7 @@
 5. 回收站支持手动清空及关闭、7 天、30 天、90 天自动清理；默认关闭。
 6. 不实现任何操作音效、音效配置或音频资源。
 7. 保留 6 步首次使用向导。
-8. KDE Plasma 全局菜单采用 PRD `FR-KDE-01` 定义的五组菜单。
+8. ~~KDE Plasma 全局菜单采用 PRD `FR-KDE-01` 定义的五组菜单。~~ v0.5 删除（D-20）：应用级命令由系统托盘菜单（PRD FR-TRAY-01）、窗口内入口与快捷键承接。
 9. 不采集、读取、记录或索引其他应用产生的剪贴板历史。
 10. 日志、通知、错误提示和无障碍标签不得包含片段正文、查询词或剪贴板正文。
 
@@ -35,9 +35,9 @@
 
 ### 3.1 当前决策状态
 
-- 仓库根目录 `src/` 与 `src-tauri/` 是正式实现，同时承担交互参考；仍须按 PRD 修正 Linux/KDE 语义。
-- 桌面运行时采用 Tauri 2，应用核心与平台适配采用 Rust，存储采用 SQLite Schema v1 + SQLCipher。
-- 具体 Rust 绑定和系统集成库由所属 vertical slice 以目标 Arch 环境实测决定；不得改变 Tauri/Rust/加密 SQLite 技术边界。
+- 正式实现为根 Cargo workspace：`searchis-core`（领域、存储、检索、模板、备份、格式转换，不依赖 UI 与平台）、`searchis-platform`（KDE/Wayland 平台适配）、`searchis-app`（gpui-kit 界面）。迁移期 `src/`、`src-tauri/` 仅作参考（见 §1）。
+- 桌面运行时采用 Rust + gpui-kit（v0.5，取代 Tauri 2），存储采用 SQLite + SQLCipher；数据库 Schema 与数据文件沿用现状，迁移不得要求用户迁移数据。
+- 具体 Rust 绑定和系统集成库由所属 vertical slice 以目标 Arch 环境实测决定；不得改变 Rust/gpui-kit/加密 SQLite 技术边界。gpui 与 gpui-kit 必须锁定确切版本，升级单独成 slice。
 - 依赖决策顺序：平台原生能力 → 已存在依赖 → 成熟依赖 → 最小本地实现。
 - 不得搭建与产品无关的通用框架、插件系统、云端接口或跨平台兼容层。
 
@@ -47,7 +47,7 @@
 
 - UI 层：渲染视图、收集输入、展示状态；不得直接拼接 SQL 或自行维护第二份领域数据。
 - 应用层：编排检索、复制、自动粘贴、CRUD、导入导出和回收站事务。
-- 平台适配层：封装 KGlobalAccel、X11 窗口激活与按键注入、D-Bus AppMenu、XDG Autostart 和系统剪贴板。
+- 平台适配层：封装 KGlobalAccel、Wayland 能力（wlr-layer-shell 检索窗口、KWin `fake_input` 按键注入、`ext_data_control_v1` 剪贴板）、StatusNotifierItem 托盘、XDG Autostart 与单实例通信。
 - 存储层：负责 Schema、参数化查询、唯一约束、事务、迁移、加密和并发版本控制。
 - 检索层：实现 PRD `FR-SCH-02` 的稳定排序；软删除记录不得进入正常索引。
 
@@ -64,28 +64,29 @@ UI 不得直接调用未封装的平台命令。平台能力失败必须转换�
 - 文件系统操作（模板目录）与数据库事务不是原子的：固定“先文件、后数据库”，数据库失败时撤销文件操作；任何补偿路径都不得删除用户文件。
 - 模板目录内的路径一律经过规范化校验，拒绝绝对路径、`..` 与符号链接；打开文件、启动应用以参数数组调用，不经过 shell。
 - 日志不得记录模板文件名、相对路径或文件内容。
-- Web UI 禁止使用 `dangerouslySetInnerHTML` 渲染用户数据。
+- UI 禁止把用户数据作为 HTML 或 Markdown 渲染：gpui 界面只以纯文本元素显示用户数据（迁移期 Web UI 仍禁止 `dangerouslySetInnerHTML`）。
 - 自动粘贴只允许发送固定 `Ctrl + V`。
 - 数据库密钥不可恢复时不得退化为明文数据库。
 - 导入文件必须先完成大小、编码、JSON 和 Schema 校验，再进入单一事务。
 - 永久删除、清空回收站、重置数据和导出敏感片段必须执行 PRD 规定的确认流程。
 
-## 5. KDE / X11 系统集成规则
+## 5. KDE / Wayland 系统集成规则（v0.5）
 
-- 全局快捷键通过 KDE KGlobalAccel 注册；注册失败时保留原有效快捷键。
-- 自动粘贴前必须记录并验证呼出前的 X11 目标窗口。
-- 带格式复制由应用自己持有 X11 CLIPBOARD 选区，必须响应 `TARGETS` 并支持 INCR 大数据传输；其他剪贴板写入继续走现有封装。
-- X11 键盘事件注入不可用时退化为仅复制，不得报告自动粘贴成功。
-- KDE 全局菜单通过 D-Bus AppMenu 导出；Plasma Shell 或 Registrar 重启后 5 秒内重新注册。
-- Global Menu 小部件缺失不得阻塞应用启动或应用内操作。
+- 全局快捷键通过 KDE KGlobalAccel 注册（D-Bus，进程内调用，不经 shell）；注册失败时保留原有效快捷键。
+- 检索窗口为 wlr-layer-shell 覆盖层（Overlay 层、独占键盘），每次唤起新建、关闭即销毁；焦点由 KWin 在关闭后交还呼出前的应用。
+- 自动粘贴只在检索窗口关闭、焦点回到呼出前的应用后，通过 KWin `org_kde_kwin_fake_input` 发送固定 `Ctrl + V`。注入设备必须在应用启动时建立并常驻复用；新设备必须用非按键事件预热，禁止用 Shift、Ctrl 等可能触发输入法切换的按键。
+- `fake_input` 依赖 `.desktop` 中的 `X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input` 授权；未授权或不可用时退化为仅复制，不得报告自动粘贴成功（错误码沿用 `X11_AUTOMATION_UNAVAILABLE`）。
+- 带格式复制由应用通过 `ext_data_control_v1` 自己持有剪贴板：独立 Wayland 连接与线程，按 MIME 类型响应请求，被其他程序接管后释放数据；其他剪贴板写入继续走现有封装。
+- 系统托盘通过 StatusNotifierItem 注册；托盘不可用不得阻塞启动，托盘服务恢复后重新注册且不重复。
 - 开机启动使用 XDG Autostart `.desktop` 条目，并以系统真实状态回填 UI。
-- KDE Wayland、其他桌面环境、其他发行版及其他操作系统不属于 V1 兼容范围。
+- 系统集成自动化测试只在私有 D-Bus + 嵌套 `kwin_wayland --virtual` 中运行，必须同时隔离 `XDG_CONFIG_HOME`、`XDG_DATA_HOME` 与 Wayland socket；不得在真实会话中自动化全局快捷键、写真实剪贴板、自动粘贴或真实前台输入（人明确授权除外）。
+- KDE X11 会话、其他桌面环境、其他发行版及其他操作系统不属于 V1 兼容范围。
 
 ## 6. UI / UX 规则
 
-- 仓库根目录 `src/` 提供布局和交互参考；实现必须按 PRD 将 macOS 键位和文案改为 Linux/KDE 语义。
+- 迁移期仓库根目录 `src/` 提供布局和交互参考（Linux/KDE 语义已修正）；gpui 实现必须与其行为对等，差异以 PRD 编号为准并记录在 result 中。
 - 必须支持浅色、深色、跟随系统三种主题；v0.4 视觉为浅色“植物”、深色“暖炭”，全部表面不透明、不使用 `backdrop-filter`，规范以 `docs/prds/file-templates-ui-requirements.md` 第二部分第 6 节为准。
-- 使用语义化主题变量，禁止在新增业务组件中散布无语义硬编码颜色。
+- 使用语义化主题 token（gpui-kit 主题由 `docs/design/design-tokens.md` 生成），禁止在业务组件中散布无语义硬编码颜色。
 - 所有核心动作必须可通过键盘完成，并正确处理输入法组合态。
 - 敏感正文默认遮挡，且不得进入默认可见文本或无障碍标签。
 - 不得新增操作音效、音效开关、音频依赖或音频资源。
@@ -101,28 +102,22 @@ UI 不得直接调用未封装的平台命令。平台能力失败必须转换�
 - 缺失工具链或存在前置失败时，必须写入任务 result 的 `unresolved_issues` 或 QA 报告的 Findings。
 - 核心规则优先通过可观察行为测试，不以内部实现细节替代验收。
 
-### 7.2 当前可用前端检查
-
-在改动 `src/` 时至少运行：
+### 7.2 当前可用检查（v0.5）
 
 ```bash
-npm run build
+cargo test --workspace            # 根 workspace：core / platform / app
+tools/acceptance/run.sh           # 嵌套 KWin 系统集成验收（由 wayland-platform slice 交付后可用）
 ```
 
-项目尚未配置 ESLint 或前端单元测试。桌面端发布构建命令为：
+迁移期 `src-tauri/` 必须保持 `cd src-tauri && cargo test` 通过，直到删除它的 slice 完成。gpui 界面优先用 gpui-kit 无界面 UI 测试覆盖；`test-support` 依赖解析受镜像同步影响时，按 workspace `.cargo/config.toml` 的约定处理。工具或命令变化时，Planner 必须先更新本文件、`.specflow/config.yaml` 的 `quality.test_commands` 和目标 Delta Spec。
 
-```bash
-npm run tauri:build
-```
-
-相关工具确定后，Planner 必须先更新本文件、`.specflow/config.yaml` 的 `quality.test_commands` 和目标 Delta Spec，再把命令作为完成定义。
-
-### 7.3 后续平台实现的最低测试范围
+### 7.3 平台实现的最低测试范围
 
 - Key 规范化、唯一性和检索排序单元测试。
 - 事务回滚、Schema 迁移、数据库密钥错误和 revision 冲突测试。
-- KGlobalAccel 冲突、剪贴板失败和 X11 自动粘贴降级测试。
-- D-Bus AppMenu 注册、重连和无小部件降级测试。
+- KGlobalAccel 冲突、剪贴板失败和 `fake_input` 自动粘贴降级测试。
+- 嵌套 KWin 中检索窗口唤起、焦点归还、自动粘贴、带格式剪贴板与输入法（fcitx5，数据复制到临时目录）验收。
+- 系统托盘不可用时的启动降级测试。
 - 手动/自动清理回收站及失败回滚测试。
 - 10,000 条片段性能基准。
 
@@ -146,7 +141,7 @@ docs/design/               设计宪章、tokens、视觉验收清单
 - `docs/prds/prd.md`：产品意图与验收编号源；`.specflow/system-specs/` 形成后，它是“当前已实现行为”的事实源，PRD 只保留意图与版本历史。
 - 单个 change 的 `state.yaml` 是该 change 的权威状态；聊天结论、`master_plan.md` 不是。
 - `contracts/` 保存每个 spec 的详细契约（允许/禁止修改范围、IPC、数据契约、失败场景、测试点），与 Delta Spec 一起作为实现与 QA 输入。
-- SpecFlow CLI：`node /home/ray/Projects/CodeRepo/codex-spec-first-workflow/dist/cli.js <command>`（下文记作 `specflow`）。
+- SpecFlow CLI：`node /home/ray/Projects/CodeRepo/spec-workflow-searchis/dist/cli.js <command>`（下文记作 `specflow`；spec-workflow 仓库的 worktree，分支 `searchis-gpui`，与其他项目的工作现场隔离）。
 
 ## 9. 角色边界
 

@@ -1,3 +1,19 @@
 runtime_mode: managed
-active_changes: []
-recent_events: []
+active_changes:
+  - change_id: phase11-gpui-wayland
+    state: awaiting_plan_approval
+    updated_at: 2026-11-11T03:50:26.091Z
+recent_events:
+  - at: 2026-11-11T03:50:26.091Z
+    event: plan_submitted
+    change_id: phase11-gpui-wayland
+  - at: 2026-11-11T03:49:08.371Z
+    event: spec_paths_added
+    detail: '{"spec":"settings-onboarding","paths":["artifacts/phase11/**"],"reason":"Planner（规划阶段）：视觉基准与对照截图证据目录，见
+      contracts/32～36"}'
+    change_id: phase11-gpui-wayland
+  - at: 2026-11-11T03:49:08.290Z
+    event: spec_paths_added
+    detail: '{"spec":"snippet-editing","paths":["artifacts/phase11/**"],"reason":"Planner（规划阶段）：视觉基准与对照截图证据目录，见
+      contracts/32～36"}'
+    change_id: phase11-gpui-wayland
