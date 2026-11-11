@@ -1,0 +1,171 @@
+//! 嵌套 KWin 验收用的“物理键盘”：一个常驻 fake_input 设备，从 stdin（FIFO）读取指令。
+//!
+//! 只用于 `tools/acceptance/run.sh` 的隔离会话，不进入发布二进制（契约 31：
+//! 任意按键注入 API 只允许存在于测试驱动）。
+//!
+//! 指令（每行一条）：
+//!   type <小写字母/数字/空格>   逐键输入
+//!   enter | space | backspace    单键
+//!   chord <mod>[+<mod>…]+<key>   组合键，如 `chord alt+o`、`chord ctrl+v`
+//!   ctrl-v                       等同 `chord ctrl+v`（契约 31 的指令名）
+//!   tap-shift                    单独敲一次 Shift（输入法场景的反向对照）
+//!
+//! 与产品代码相同的约束：设备在启动时建立并常驻；预热用零位移指针移动，
+//! 不用按键（Shift/Ctrl 单击会切换 Rime 中英文，原型报告约束 2）。
+
+use std::{io::BufRead, time::Duration};
+
+use wayland_client::{
+    delegate_noop,
+    globals::{registry_queue_init, GlobalListContents},
+    protocol::wl_registry,
+    Connection, Dispatch, EventQueue, QueueHandle,
+};
+use wayland_protocols_plasma::fake_input::client::org_kde_kwin_fake_input::OrgKdeKwinFakeInput;
+
+const KEY_ENTER: u32 = 28;
+const KEY_SPACE: u32 = 57;
+const KEY_BACKSPACE: u32 = 14;
+const KEY_LEFTCTRL: u32 = 29;
+const KEY_LEFTSHIFT: u32 = 42;
+const KEY_LEFTALT: u32 = 56;
+const KEY_LEFTMETA: u32 = 125;
+
+struct State;
+
+impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
+    fn event(
+        _: &mut Self,
+        _: &wl_registry::WlRegistry,
+        _: wl_registry::Event,
+        _: &GlobalListContents,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+delegate_noop!(State: ignore OrgKdeKwinFakeInput);
+
+struct Keyboard {
+    queue: EventQueue<State>,
+    fake: OrgKdeKwinFakeInput,
+    _conn: Connection,
+}
+
+impl Keyboard {
+    fn connect() -> Result<Self, String> {
+        let conn = Connection::connect_to_env().map_err(|e| format!("connect: {e}"))?;
+        let (globals, mut queue) =
+            registry_queue_init::<State>(&conn).map_err(|e| format!("registry: {e}"))?;
+        let fake: OrgKdeKwinFakeInput = globals
+            .bind(&queue.handle(), 4..=5, ())
+            .map_err(|e| format!("fake_input not offered: {e}"))?;
+        fake.authenticate("searchis-accept-driver".into(), "acceptance keyboard".into());
+        queue.roundtrip(&mut State).map_err(|e| e.to_string())?;
+        fake.pointer_motion(0.0, 0.0);
+        queue.roundtrip(&mut State).map_err(|e| e.to_string())?;
+        std::thread::sleep(Duration::from_millis(30));
+        Ok(Self {
+            queue,
+            fake,
+            _conn: conn,
+        })
+    }
+
+    fn key(&mut self, code: u32, pressed: bool) -> Result<(), String> {
+        self.fake.keyboard_key(code, u32::from(pressed));
+        self.queue.roundtrip(&mut State).map(drop).map_err(|e| e.to_string())
+    }
+
+    fn tap(&mut self, code: u32) -> Result<(), String> {
+        self.key(code, true)?;
+        self.key(code, false)
+    }
+}
+
+fn letter_code(ch: char) -> Option<u32> {
+    const LETTERS: [u32; 26] = [
+        30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47,
+        17, 45, 21, 44,
+    ];
+    match ch {
+        'a'..='z' => Some(LETTERS[(ch as u8 - b'a') as usize]),
+        '1'..='9' => Some(2 + (ch as u32 - '1' as u32)),
+        '0' => Some(11),
+        ' ' => Some(KEY_SPACE),
+        _ => None,
+    }
+}
+
+fn modifier_code(name: &str) -> Option<u32> {
+    Some(match name {
+        "ctrl" => KEY_LEFTCTRL,
+        "alt" => KEY_LEFTALT,
+        "shift" => KEY_LEFTSHIFT,
+        "meta" => KEY_LEFTMETA,
+        _ => return None,
+    })
+}
+
+fn run_line(kb: &mut Keyboard, line: &str) -> Result<(), String> {
+    let (cmd, rest) = line.split_once(' ').unwrap_or((line, ""));
+    match cmd {
+        "type" => {
+            for ch in rest.chars() {
+                kb.tap(letter_code(ch).ok_or_else(|| format!("unsupported char {ch:?}"))?)?;
+                std::thread::sleep(Duration::from_millis(15));
+            }
+            Ok(())
+        }
+        "enter" => kb.tap(KEY_ENTER),
+        "space" => kb.tap(KEY_SPACE),
+        "backspace" => kb.tap(KEY_BACKSPACE),
+        "tap-shift" => kb.tap(KEY_LEFTSHIFT),
+        "ctrl-v" => run_line(kb, "chord ctrl+v"),
+        "chord" => {
+            let parts: Vec<&str> = rest.split('+').collect();
+            let (key, mods) = parts.split_last().ok_or("empty chord")?;
+            let mods: Vec<u32> = mods
+                .iter()
+                .map(|m| modifier_code(m).ok_or_else(|| format!("bad modifier {m}")))
+                .collect::<Result<_, _>>()?;
+            let mut chars = key.chars();
+            let code = match (chars.next(), chars.next()) {
+                (Some(c), None) => letter_code(c),
+                _ => None,
+            }
+            .ok_or_else(|| format!("bad key {key}"))?;
+            for m in &mods {
+                kb.key(*m, true)?;
+            }
+            kb.tap(code)?;
+            for m in mods.iter().rev() {
+                kb.key(*m, false)?;
+            }
+            Ok(())
+        }
+        other => Err(format!("unknown command {other}")),
+    }
+}
+
+fn main() {
+    let mut kb = match Keyboard::connect() {
+        Ok(kb) => kb,
+        Err(e) => {
+            println!("DRIVER_UNAVAILABLE {e}");
+            std::process::exit(2);
+        }
+    };
+    println!("DRIVER_READY");
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        match run_line(&mut kb, line) {
+            Ok(()) => println!("DRIVER_OK {line}"),
+            Err(e) => println!("DRIVER_ERR {line}: {e}"),
+        }
+    }
+}

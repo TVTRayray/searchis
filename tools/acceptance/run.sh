@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Searchis system-integration acceptance (G2 wayland-platform; constitution §5).
+#
+# Every scenario runs inside a private D-Bus session (dbus-run-session) and a headless
+# nested KWin (kwin_wayland --virtual) with its own Wayland socket, XDG_RUNTIME_DIR,
+# XDG_CONFIG_HOME and XDG_DATA_HOME. Nothing connects to the real desktop session:
+# WAYLAND_DISPLAY/DISPLAY/IM variables are removed before KWin starts, and the real
+# compositor socket is not reachable from the private runtime dir.
+# fake_input is granted through temporary .desktop files (X-KDE-Wayland-Interfaces) in
+# the private XDG_DATA_HOME. With --ime the user's fcitx5 config and Rime data are
+# COPIED (cp -a) into the temp dir; the originals are only read.
+#
+# Usage: tools/acceptance/run.sh [--ime] [--no-build] [--keep] [--only main|ime|kglobalaccel]
+# Exit status: 0 when no check failed (NOTE lines are platform observations), 1 otherwise,
+# 2 on missing prerequisites.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+with_ime=0 build=1 keep=0 only=""
+while (($#)); do
+  case "$1" in
+    --ime) with_ime=1 ;;
+    --no-build) build=0 ;;
+    --keep) keep=1 ;;
+    --only) only="$2"; shift ;;
+    -h | --help) sed -n '2,16p' "$0"; exit 0 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+for tool in kwin_wayland dbus-run-session wl-paste wl-copy kdialog busctl cargo; do
+  command -v "$tool" >/dev/null || { echo "missing prerequisite: $tool" >&2; exit 2; }
+done
+if ((with_ime)); then
+  command -v fcitx5 >/dev/null || { echo "missing prerequisite: fcitx5" >&2; exit 2; }
+fi
+
+if ((build)); then
+  (cd "$root" && cargo build -q -p searchis-acceptance)
+fi
+bin="$root/target/debug"
+for b in searchis-accept-driver searchis-accept-probe; do
+  [[ -x "$bin/$b" ]] || { echo "missing $bin/$b (run without --no-build)" >&2; exit 2; }
+done
+
+work="$(mktemp -d -t searchis-accept.XXXXXX)"
+results="$work/results.txt"
+: >"$results"
+if ((!keep)); then
+  trap 'rm -rf "$work"' EXIT
+fi
+echo "acceptance: work dir $work"
+
+# Listing (path, size, mtime) of the user's IME data: the nested session must not change it.
+ime_listing() {
+  find "$HOME/.config/fcitx5" "$HOME/.local/share/fcitx5/rime" -printf '%p %s %T@\n' 2>/dev/null | sort
+}
+ime_listing >"$work/ime-before.txt"
+
+# run_session <name> <scenario> [extra kwin args...]
+run_session() {
+  local name="$1" scenario="$2"; shift 2
+  local dir="$work/$name" socket="searchis-accept-$name-$$" start end status=0
+  mkdir -p "$dir/config" "$dir/data/applications" "$dir/runtime"
+  chmod 700 "$dir/runtime"
+  # Temporary fake_input grants for the probe (the app under test) and the test keyboard.
+  local exe
+  for exe in searchis-accept-probe searchis-accept-driver; do
+    cat >"$dir/data/applications/$exe.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=$exe
+Exec=$bin/$exe
+NoDisplay=true
+X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input
+EOF
+  done
+  local kwin_args=(--virtual --socket "$socket" --width 1280 --height 800
+    --no-lockscreen --no-kactivities "$@")
+  if [[ "$name" == ime ]]; then
+    mkdir -p "$dir/data/fcitx5"
+    cp -a "$HOME/.config/fcitx5" "$dir/config/fcitx5"
+    cp -a "$HOME/.local/share/fcitx5/rime" "$dir/data/fcitx5/rime"
+    kwin_args+=(--inputmethod /usr/bin/fcitx5)
+  fi
+  start=$(date +%s%N)
+  env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY -u GTK_IM_MODULE -u QT_IM_MODULE \
+    -u XMODIFIERS -u SESSION_MANAGER -u QT_QPA_PLATFORM -u DBUS_SESSION_BUS_ADDRESS \
+    XDG_CONFIG_HOME="$dir/config" XDG_DATA_HOME="$dir/data" XDG_RUNTIME_DIR="$dir/runtime" \
+    XDG_SESSION_TYPE=wayland \
+    WORK="$dir" BIN="$bin" ACCEPT_DIR="$here" RESULTS="$results" NESTED_SOCKET="$socket" \
+    REAL_DBUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-}" \
+    timeout 180 dbus-run-session -- \
+    kwin_wayland "${kwin_args[@]}" --exit-with-session "$here/scenarios/$scenario" \
+    >"$dir/kwin.log" 2>&1 || status=$?
+  end=$(date +%s%N)
+  echo "session $name: $(((end - start) / 1000000)) ms (kwin exit $status)" | tee -a "$work/timing.txt"
+  if ((status == 124)); then
+    echo "FAIL $name/timeout - nested session exceeded 180 s" >>"$results"
+  fi
+}
+
+total_start=$(date +%s%N)
+want() { [[ -z "$only" || "$only" == "$1" ]]; }
+want main && run_session main main.sh --no-global-shortcuts
+if want ime; then
+  if ((with_ime)); then
+    run_session ime ime.sh --no-global-shortcuts
+  else
+    echo "SKIP ime - pass --ime to run the fcitx5/Rime warm-up scenario" >>"$results"
+  fi
+fi
+# KGlobalAccel lives inside KWin: this session keeps global shortcuts enabled
+# (still private D-Bus + private XDG_CONFIG_HOME, so the user's shortcuts are untouched).
+want kglobalaccel && run_session kglobalaccel kglobalaccel.sh
+
+ime_listing >"$work/ime-after.txt"
+if cmp -s "$work/ime-before.txt" "$work/ime-after.txt"; then
+  echo "PASS host/ime-data-untouched - user fcitx5/Rime files unchanged" >>"$results"
+else
+  # The real session's own fcitx5 may update its Rime user dictionary while the user types;
+  # list the changed paths so the cause can be attributed.
+  changed=$(diff "$work/ime-before.txt" "$work/ime-after.txt" | grep -E '^[<>]' | awk '{print $2}' | sort -u | tr '\n' ' ')
+  echo "FAIL host/ime-data-untouched - user fcitx5/Rime files changed during the run: $changed" >>"$results"
+fi
+total_end=$(date +%s%N)
+
+echo "===== results"
+cat "$results"
+pass_count=$(grep -c '^PASS' "$results" || true)
+fail_count=$(grep -c '^FAIL' "$results" || true)
+note_count=$(grep -c '^NOTE' "$results" || true)
+echo "===== summary: $pass_count passed, $fail_count failed, $note_count notes, total $(((total_end - total_start) / 1000000)) ms"
+if ((fail_count > 0)); then
+  if ((!keep)); then
+    trap - EXIT
+    echo "work dir kept for inspection: $work"
+  fi
+  exit 1
+fi

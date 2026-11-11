@@ -50,8 +50,9 @@ Searchis 现由 Tauri 2 + React（WebKitGTK）实现，平台集成按 X11 设�
 - [x] 流程：按 SpecFlow 推进（2026-11-11 人工指定）。CLI 使用 spec-workflow 的 worktree（分支 `searchis-gpui`），新增 `herdr.spec_args` 以便按 slice 选择模型。
 - [x] 实机验收约定（沿用 phase10）：Reviewer 只对可自动化证据下结论；全局快捷键、真实剪贴板、粘贴到真实应用、托盘显示、真实输入法、实机截图列为 `pending_human`，不阻止 `pass`；人在归档审批前执行，失败用 `specflow reopen-qa` 退回。
 - [x] 模型分配（2026-11-11 人工授权 Opus/Sonnet，难题可用 Fable 5.2）：`wayland-platform`、`app-shell`、`quick-search`、`snippet-editing` 用 Opus 5.5，其余 Sonnet 5.5；Reviewer 用 Sonnet 5.5。某 slice 两轮修复仍失败或需定位 gpui 内部问题时，Orchestrator 可升级到 `claude-fable-5-2`，并在此处记录。
-- [ ] Worker 调度：`implementer`/`reviewer` adapter 为 herdr，需 Orchestrator 在 Herdr pane 内运行（`HERDR_ENV=1`）；否则降级为人工交接。由人决定以哪种方式启动执行阶段。
-- [ ] gpui-kit `test-support` 受镜像 rsproxy 同步滞后影响（gpui-fast 0.1.14 缺失）：`app-architecture` 需在项目级 `.cargo/config.toml` 处理（例如对本项目改用官方 sparse 索引）；若人不希望项目级覆盖镜像，则 UI 测试暂以嵌套 KWin 运行模式代替。
+- [x] Worker 调度（2026-11-11 人工指定）：在 herdr-app 的 searchis workspace 中，Orchestrator 以 `hc run --bg` 拉起 worker（内容为 `specflow prompt` 生成的任务提示）；SpecFlow 记录为 `adapter_fallback`（人工交接），派发/导入流程不变。
+- [x] gpui-kit `test-support` 镜像滞后：G1 实测 rsproxy 已同步 gpui-fast 0.1.14，未覆盖源，问题关闭。
+- [x] fake_input 授权（2026-11-11 人工决策 A）：KWin 6.8.1 实测不按 `.desktop` 的 `X-KDE-Wayland-Interfaces` 限制 fake_input。`wayland-platform` 场景改为“fake_input 不可用时退化”（协议缺失/连接失败/设备失效，以 paster 单元测试为证据），`.desktop` 保留声明以兼容会限制的 KWin；宪法 §5、PRD D-21 同步改述。无产品代码改动。
 
 ## Source Requirements
 

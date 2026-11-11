@@ -9,7 +9,7 @@
 
 ### Requirement: 常驻自动粘贴设备
 
-平台层必须（MUST）在应用启动时建立唯一一个 KWin `org_kde_kwin_fake_input` 连接并在进程生命周期内复用；建立后先以零位移 `pointer_motion` 预热，不得用任何按键预热；粘贴只发送固定 `Ctrl + V`（按下 Ctrl、按下并释放 V、释放 Ctrl）。协议不存在、未授权或注入失败时，端口必须报告不可用（`X11_AUTOMATION_UNAVAILABLE`），不得报告成功。
+平台层必须（MUST）在应用启动时建立唯一一个 KWin `org_kde_kwin_fake_input` 连接并在进程生命周期内复用；建立后先以零位移 `pointer_motion` 预热，不得用任何按键预热；粘贴只发送固定 `Ctrl + V`（按下 Ctrl、按下并释放 V、释放 Ctrl）。协议不存在、被合成器限制（未授权）、设备失效或注入失败时，端口必须报告不可用（`X11_AUTOMATION_UNAVAILABLE`），不得报告成功。
 
 #### Scenario: 粘贴到获得焦点的窗口
 
@@ -23,11 +23,11 @@
 - **WHEN** 应用启动并完成注入设备预热
 - **THEN** 焦点窗口随后输入 `nihao` 加空格仍上屏“你好”
 
-#### Scenario: 未授权时退化
+#### Scenario: fake_input 不可用时退化
 
-- **GIVEN** 应用的 `.desktop` 未声明 `X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input`
+- **GIVEN** 合成器未公开 `org_kde_kwin_fake_input`、连接失败，或常驻设备已失效且重建失败
 - **WHEN** 能力检测或注入执行
-- **THEN** 端口报告不可用，上层退化为仅复制
+- **THEN** 端口报告不可用（`X11_AUTOMATION_UNAVAILABLE`），从不报告成功，下一次请求重新检测；上层退化为仅复制
 
 ### Requirement: Wayland 剪贴板持有者
 
@@ -98,4 +98,4 @@
 ## Non-goals and Risks
 
 - 非目标：任何 gpui 界面；检索窗口本身（由 `quick-search` 实现，平台层只提供能力）；目标窗口记录与校验（v0.5 删除）。
-- 风险与待决事项：KWin 对未授权客户端的 fake_input 行为需在嵌套环境实测并以测试固定；托盘在嵌套 KWin 中无 Plasma 面板，托盘场景以 D-Bus 层面的注册检查为准，显示效果为 `pending_human`。
+- 风险与待决事项：KWin 6.8.1 实测不再按 `.desktop` 的 `X-KDE-Wayland-Interfaces` 限制 fake_input（2026-11-11 人工决策 A）；`.desktop` 仍保留该声明以兼容会限制的 KWin，退化路径以 paster 单元测试为证据，验收中未授权结果记为 NOTE；托盘在嵌套 KWin 中无 Plasma 面板，托盘场景以 D-Bus 层面的注册检查为准，显示效果为 `pending_human`。

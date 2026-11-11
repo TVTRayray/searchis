@@ -1,0 +1,67 @@
+task_id: implementer-mwbvmirv-l7plw
+lease_id: lease-mwbvmirv-ti8d4
+outcome: completed
+summary: >-
+  收尾轮（人已选方案 A）。沿用上一轮（implementer-mwbu79js-i31kt）的 G2 实现，未重做。
+  对照改后的场景“fake_input 不可用时退化”逐条核对 paster 单元测试，并补上缺的一条
+  （设备失效且重建失败）。验收脚本中未授权段已改名，说明为平台事实观测（NOTE），
+  退化证据指向单元测试。按契约 31 的指令名给测试驱动加了 `ctrl-v` 别名。tasks 2.7 已勾选。
+  全部测试与 tools/acceptance/run.sh --ime 本轮已复跑并通过。
+scenario_coverage:
+  scenario: "specs/wayland-platform.md — Scenario: fake_input 不可用时退化"
+  given_when_then_to_tests:
+    - given: 合成器未公开 org_kde_kwin_fake_input
+      tests: [paster::tests::not_offered_reports_unavailable_and_never_succeeds]
+      asserts: "inject → X11_AUTOMATION_UNAVAILABLE；available()=false；status Unavailable(NotOffered)；没有任何按键事件"
+    - given: 连接失败
+      tests:
+        - paster::tests::unavailable_at_start_is_rechecked_on_next_paste
+        - paster::tests::real_connect_without_wayland_session_reports_unavailable
+      asserts: "启动时 ConnectFailed，下一次 probe 实时重检后恢复；无 Wayland 会话时 probe=NoWaylandSession、inject 错误码 X11_AUTOMATION_UNAVAILABLE"
+    - given: 常驻设备已失效且重建失败（本轮新增）
+      tests: [paster::tests::device_lost_and_rebuild_failed_stays_unavailable_until_recheck_succeeds]
+      asserts: "注入中设备失效 → 错误；重建连续失败时 inject/probe 都报告不可用、从不成功、没有按键送达；合成器恢复后下一次请求重新检测并成功"
+    - given: 注入中途失效（E-14）
+      tests: [paster::tests::device_lost_mid_sequence_releases_ctrl_and_reconnects_next_time]
+      asserts: "返回 X11_AUTOMATION_UNAVAILABLE、尽力释放 Ctrl；下一次请求重建、先预热再注入"
+    - then: 上层退化为仅复制
+      evidence: >-
+        端口只返回错误码、不触碰剪贴板；复制与注入相互独立：验收 unauthorized/copy-first 证明剪贴板写入先于注入且
+        不依赖注入结果。具体退化编排由 G4（tasks 4.3 粘贴编排）接线。
+evidence:
+  changed_files:
+    - crates/searchis-platform/src/paster.rs
+    - tools/acceptance/scenarios/main.sh
+    - tools/acceptance/src/bin/searchis-accept-driver.rs
+    - tools/acceptance/README.md
+    - .specflow/changes/phase11-gpui-wayland/tasks.md
+    - .specflow/changes/phase11-gpui-wayland/evidence/wayland-platform-acceptance.txt
+  previous_round_changed_files: >-
+    其余实现文件见 handoffs/implementer-mwbu79js-i31kt.result.yaml evidence.changed_files（本轮未改动）。
+  test_results:
+    - command: cargo test -p searchis-platform paster
+      result: "pass — 7 passed（含新增 device_lost_and_rebuild_failed_stays_unavailable_until_recheck_succeeds）"
+      rerun_this_round: true
+    - command: cargo clippy -p searchis-platform -p searchis-acceptance --all-targets
+      result: "pass — 新 crate 无告警"
+      rerun_this_round: true
+    - command: cargo test --workspace
+      result: "pass — searchis-core 207 passed / 1 ignored；core compat 4；searchis-platform 单元 42、kglobalaccel_bus 4、tray_bus 1"
+      rerun_this_round: true
+    - command: cd src-tauri && cargo test
+      result: "pass — 11 passed"
+      rerun_this_round: true
+    - command: tools/acceptance/run.sh --ime
+      result: "exit 0 — 59 PASS，0 FAIL，2 NOTE（unauthorized/kwin-does-not-gate、unauthorized/injection-accepted：KWin 6.8.1 不按 .desktop 限制 fake_input，属预期的平台事实）"
+      duration: "main 9.3 s，ime 25.6 s，kglobalaccel 2.5 s"
+      evidence: .specflow/changes/phase11-gpui-wayland/evidence/wayland-platform-acceptance.txt
+      rerun_this_round: true
+    - command: "env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET cargo test -p searchis-platform -- without_wayland real_connect"
+      result: "pass — 2 passed（上一轮执行；本轮未改动相关代码）"
+      rerun_this_round: false
+unresolved_issues:
+  - >-
+    core 端口 PasteInjector / Autostart / ShortcutRegistrar 仍不存在（契约禁止本 slice 修改 core）；平台层以具体类型
+    Paster、Autostart、GlobalShortcut 提供，G4 新增 PasteInjector 时可直接为 Paster 实现（同上一轮）。
+  - >-
+    pending_human（tasks 2.8，未勾选）：真实会话托盘显示与菜单、真实 Alt+O 唤起、粘贴到真实应用。

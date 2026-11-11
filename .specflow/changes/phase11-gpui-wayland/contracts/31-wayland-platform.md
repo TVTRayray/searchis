@@ -25,7 +25,7 @@
 - [ ] `capability`：检测发行版、Plasma 版本、会话类型、KGlobalAccel、data-control、layer-shell、fake_input（含授权：实测注入是否被 KWin 接受，方法与依据写入 result）、托盘 Watcher。
 - [ ] 平台事件统一转换为 `PlatformEvent`/应用命令枚举，通过 `async_channel`（或等价）对外提供，供 G3 接入 gpui。
 - [ ] `tools/acceptance/`：`run.sh`（隔离环境：`env -u WAYLAND_DISPLAY -u DISPLAY -u GTK_IM_MODULE -u QT_IM_MODULE -u XMODIFIERS`、私有 `dbus-run-session`、`kwin_wayland --virtual --no-lockscreen --no-global-shortcuts --no-kactivities`、临时 `XDG_CONFIG_HOME`/`XDG_DATA_HOME`、临时 `.desktop` 授权）；测试驱动二进制（常驻 fake_input 键盘，从 FIFO 读取 `type`/`enter`/`space`/`ctrl-v` 指令）；可选 `--ime` 场景复制 `~/.config/fcitx5` 与 `~/.local/share/fcitx5/rime` 到临时目录（`cp -a`）并以 `--inputmethod` 启动；场景输出可断言的日志与汇总 PASS/FAIL。
-- [ ] 本 slice 的验收场景：粘贴注入、预热不切换输入法、未授权退化、多格式读回、被接管释放、单实例转发、能力检测；全部在 `tools/acceptance/run.sh` 中自动通过。
+- [ ] 本 slice 的验收场景：粘贴注入、预热不切换输入法、fake_input 不可用退化（以 paster 单元测试为证据，见 spec 风险节）、多格式读回、被接管释放、单实例转发、能力检测；全部在 `tools/acceptance/run.sh` 中自动通过。
 
 ## 非目标
 
@@ -56,7 +56,7 @@
 
 | 场景 | 预期 | 错误码 |
 |---|---|---|
-| KWin 未授权 fake_input | 报告不可用，退化仅复制 | `X11_AUTOMATION_UNAVAILABLE` |
+| KWin 限制（未授权）或不提供 fake_input、设备失效 | 报告不可用，退化仅复制 | `X11_AUTOMATION_UNAVAILABLE` |
 | data-control 协议不存在 | 剪贴板写入失败 | `CLIPBOARD_WRITE_FAILED` / `FORMAT_COPY_FAILED` |
 | 托盘 Watcher 重启 | 重新注册一次 | — |
 | socket 文件残留 | 检测连接失败后清理并重建 | — |

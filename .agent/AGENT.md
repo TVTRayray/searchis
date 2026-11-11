@@ -75,7 +75,7 @@ UI 不得直接调用未封装的平台命令。平台能力失败必须转换�
 - 全局快捷键通过 KDE KGlobalAccel 注册（D-Bus，进程内调用，不经 shell）；注册失败时保留原有效快捷键。
 - 检索窗口为 wlr-layer-shell 覆盖层（Overlay 层、独占键盘），每次唤起新建、关闭即销毁；焦点由 KWin 在关闭后交还呼出前的应用。
 - 自动粘贴只在检索窗口关闭、焦点回到呼出前的应用后，通过 KWin `org_kde_kwin_fake_input` 发送固定 `Ctrl + V`。注入设备必须在应用启动时建立并常驻复用；新设备必须用非按键事件预热，禁止用 Shift、Ctrl 等可能触发输入法切换的按键。
-- `fake_input` 依赖 `.desktop` 中的 `X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input` 授权；未授权或不可用时退化为仅复制，不得报告自动粘贴成功（错误码沿用 `X11_AUTOMATION_UNAVAILABLE`）。
+- `.desktop` 声明 `X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input`，以兼容会限制该接口的 KWin（KWin 6.8.1 实测不限制）；`fake_input` 被限制或不可用时退化为仅复制，不得报告自动粘贴成功（错误码沿用 `X11_AUTOMATION_UNAVAILABLE`）。
 - 带格式复制由应用通过 `ext_data_control_v1` 自己持有剪贴板：独立 Wayland 连接与线程，按 MIME 类型响应请求，被其他程序接管后释放数据；其他剪贴板写入继续走现有封装。
 - 系统托盘通过 StatusNotifierItem 注册；托盘不可用不得阻塞启动，托盘服务恢复后重新注册且不重复。
 - 开机启动使用 XDG Autostart `.desktop` 条目，并以系统真实状态回填 UI。

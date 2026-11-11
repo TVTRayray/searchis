@@ -1,0 +1,24 @@
+task_id: reviewer-mwbvpqdf-nm7ha
+change_id: phase11-gpui-wayland
+role: reviewer
+target_spec: wayland-platform
+adapter: herdr
+lease_id: lease-mwbvpqdf-yzhw5
+inputs:
+  - proposal.md
+  - tasks.md
+  - specs/wayland-platform.md
+  - design.md
+  - ux-design.md
+allowed_paths:
+  - .specflow/changes/phase11-gpui-wayland/**
+expected_outputs:
+  - qa_report
+  - result
+test_commands:
+  - cargo test -p <crate> <scoped test filter>
+  - cargo test --workspace
+  - cd src-tauri && cargo test
+  - tools/acceptance/run.sh
+next_on_success: ready
+subagents: forbidden

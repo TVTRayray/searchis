@@ -1196,4 +1196,4 @@ V1 不接入远程分析。仅允许在本地保存不含用户内容的诊断�
 | D-18 | 快搜窗口 Enter 为仅复制、Ctrl+Enter 为复制并自动粘贴；`autoPaste=false` 时 Ctrl+Enter 退化为仅复制（2026-10-15）。 |
 | D-19 | 桌面运行时改为 Rust + gpui-kit；运行环境改为 KDE Plasma 6 Wayland 会话，X11 会话不再支持（2026-11-11，原型验证见 `docs/gpui-migration/01-spike-report.md`）。 |
 | D-20 | 删除 KDE 全局菜单；应用级命令由系统托盘菜单（FR-TRAY-01）、窗口内入口与快捷键承接（2026-11-11）。 |
-| D-21 | 自动粘贴改为 KWin `fake_input`（常驻设备、非按键预热、`.desktop` 授权），不再记录与校验目标窗口；带格式复制改为 `ext_data_control_v1` 持有剪贴板；保留错误码 `X11_AUTOMATION_UNAVAILABLE` 的编码（2026-11-11）。 |
+| D-21 | 自动粘贴改为 KWin `fake_input`（常驻设备、非按键预热；`.desktop` 声明授权以兼容会限制的 KWin，KWin 6.8.1 实测不限制，被限制或不可用时退化为仅复制），不再记录与校验目标窗口；带格式复制改为 `ext_data_control_v1` 持有剪贴板；保留错误码 `X11_AUTOMATION_UNAVAILABLE` 的编码（2026-11-11）。 |

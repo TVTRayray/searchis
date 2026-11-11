@@ -1,0 +1,137 @@
+task_id: implementer-mwbu79js-i31kt
+lease_id: lease-mwbu79js-gm6q2
+outcome: needs_decision
+summary: >-
+  G2 wayland-platform 已实现：searchis-platform 提供 paster（常驻 KWin fake_input v4..=5，
+  authenticate 后零位移 pointer_motion 预热，固定 LEFTCTRL↓ V↓ V↑ LEFTCTRL↑ 每步 roundtrip，
+  后台线程 + 通道，失效时下一次请求实时重建，错误码 X11_AUTOMATION_UNAVAILABLE）、clipboard
+  （ext_data_control_v1 常驻持有者线程与独立连接，实现 core TextClipboard/FormatClipboard，
+  roundtrip 确认后返回，Send 按 MIME 在独立线程写管道，Cancelled 释放，新写入替换旧源，
+  纯文本四个别名，text/plain 自动补 text/plain;charset=utf-8，不读取他人剪贴板）、kglobalaccel
+  （zbus 进程内，KF6 QKeySequence 方法，组件 searchis / 动作 toggle_picker 与 Tauri 版一致，
+  冲突或失败保留原值并返回 SHORTCUT_CONFLICT / KGLOBALACCEL_UNAVAILABLE，globalShortcutPressed →
+  ToggleSearch）、tray（ksni，FR-TRAY-01 六项菜单、左键 → ShowManager，Watcher 缺失不失败、
+  出现/重启后同名重新注册）、ipc（$XDG_RUNTIME_DIR/searchis.sock，flock 单实例锁，0600 + SO_PEERCRED，
+  ok/err 应答，残留 socket 清理，命令 toggle/show-search/show-manager/new-snippet/settings/about/quit）、
+  files（xdg-open/xdg-mime/.desktop 参数数组启动，实现 FileOpener）、autostart（XDG Autostart
+  io.searchis.desktop，真实状态回填、原子写、回读校验与回滚）、capability（发行版、Plasma 版本、
+  会话、KGlobalAccel、data-control、layer-shell、fake_input、托盘 Watcher 实测值），以及统一的
+  PlatformEvent/AppCommand + async_channel。tools/acceptance 提供 run.sh（私有 D-Bus + 嵌套
+  kwin_wayland --virtual，独立 Wayland socket / XDG_RUNTIME_DIR / XDG_CONFIG_HOME / XDG_DATA_HOME，
+  临时 .desktop 授权，--ime 只读复制 fcitx5/Rime）、常驻 fake_input 键盘驱动与被测 probe。
+  单元/总线测试与验收全部通过（59 PASS / 0 FAIL / 2 NOTE）。需要决定的唯一事项：Delta Spec
+  场景“未授权时退化”的 GIVEN 在目标 KWin 6.8.1 上不成立——KWin 6.8.1 已不按 .desktop 的
+  X-KDE-Wayland-Interfaces 限制 org_kde_kwin_fake_input（libkwin 中已无该限制代码；嵌套实测未授权
+  可执行文件能看到该全局对象且注入生效），因此该场景无法按原文自动通过，宪法 §5 / PRD D-21 中
+  “依赖 .desktop 授权”的表述也与平台事实不符。
+decision_request:
+  question: >-
+    KWin 6.8.1 不再以 .desktop 的 X-KDE-Wayland-Interfaces 授权 fake_input（未授权客户端也能注入）。
+    wayland-platform 的“未授权时退化”场景与宪法 §5、PRD D-21 的授权表述应如何调整？
+  observed_facts:
+    - "strings /usr/lib/libkwin.so.6.8.1 与 /usr/bin/kwin_wayland 中均无 X-KDE-Wayland-Interfaces；仍有 wp_security_context_v1（沙箱客户端限制）"
+    - "嵌套 KWin 6.8.1 实验：无任何 .desktop 的驱动可执行文件注入 'abc' 到 kdialog，读回 abc"
+    - "run.sh main 会话：未授权副本 caps 报告 fakeInput=true，fallback 注入 PASTE ok（记录为 NOTE unauthorized/*）"
+  options:
+    - id: A (recommended)
+      description: >-
+        把场景改为“fake_input 不可用时退化”（协议缺失、设备失效/E-14），以 searchis-platform
+        paster 单元测试为证据（已覆盖：NotOffered/ConnectFailed/DeviceLost → X11_AUTOMATION_UNAVAILABLE，
+        从不报告成功，下一次请求实时重检）；.desktop 仍保留 X-KDE-Wayland-Interfaces（无害、兼容旧/未来
+        KWin）；宪法 §5 与 PRD D-21 改述为“KWin 若限制则退化”，并记录当前 KWin 不限制。验收中
+        unauthorized 结果保留为 NOTE。
+    - id: B
+      description: >-
+        保留原场景，在验收中加一个过滤 Wayland 全局对象的小代理（让被测进程看不到 fake_input），
+        自动证明退化路径；需要在 tools/acceptance 新增代理实现，工作量中等。
+    - id: C
+      description: 维持现状，把该场景改为 pending_human（实机上同样不会限制，意义有限）。
+  impact_if_A: 无需修改产品代码；仅规划工件（spec 场景、宪法 §5、PRD D-21）与 tasks 2.7 勾选。
+evidence:
+  changed_files:
+    - Cargo.toml
+    - Cargo.lock
+    - crates/searchis-platform/Cargo.toml
+    - crates/searchis-platform/src/lib.rs
+    - crates/searchis-platform/src/events.rs
+    - crates/searchis-platform/src/wayland.rs
+    - crates/searchis-platform/src/paster.rs
+    - crates/searchis-platform/src/clipboard.rs
+    - crates/searchis-platform/src/kglobalaccel.rs
+    - crates/searchis-platform/src/tray.rs
+    - crates/searchis-platform/src/ipc.rs
+    - crates/searchis-platform/src/files.rs
+    - crates/searchis-platform/src/autostart.rs
+    - crates/searchis-platform/src/capability.rs
+    - crates/searchis-platform/tests/support/mod.rs
+    - crates/searchis-platform/tests/kglobalaccel_bus.rs
+    - crates/searchis-platform/tests/tray_bus.rs
+    - tools/acceptance/Cargo.toml
+    - tools/acceptance/README.md
+    - tools/acceptance/run.sh
+    - tools/acceptance/lib.sh
+    - tools/acceptance/scenarios/main.sh
+    - tools/acceptance/scenarios/ime.sh
+    - tools/acceptance/scenarios/kglobalaccel.sh
+    - tools/acceptance/src/bin/searchis-accept-driver.rs
+    - tools/acceptance/src/bin/searchis-accept-probe.rs
+    - .specflow/changes/phase11-gpui-wayland/tasks.md
+    - .specflow/changes/phase11-gpui-wayland/evidence/wayland-platform-acceptance.txt
+  test_results:
+    - command: cargo test -p searchis-platform
+      result: "pass — unit 41 passed; tests/kglobalaccel_bus 4 passed; tests/tray_bus 1 passed"
+      notes: >-
+        总线测试使用独立 dbus-daemon（自定义配置、无服务自动激活）上的 KGlobalAccel / StatusNotifierWatcher 替身，
+        不接触用户会话总线。会写真实剪贴板或建立注入设备的测试在存在 WAYLAND_DISPLAY 时直接返回；
+        另以 `env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET cargo test -p searchis-platform -- without_wayland real_connect`
+        实际执行了这两项（2 passed）。
+    - command: cargo clippy -p searchis-platform -p searchis-acceptance --all-targets
+      result: "pass — 新 crate 无告警（仅 searchis-core 既有的 deprecated/manual_pattern 告警）"
+    - command: cargo test --workspace
+      result: "pass — searchis-core 207 passed / 1 ignored, core tests/compat 4 passed, searchis-platform 41 + 4 + 1 passed, acceptance/app 0 tests"
+    - command: cd src-tauri && cargo test
+      result: "pass — 11 passed"
+    - command: tools/acceptance/run.sh --ime
+      result: "exit 0 — 59 PASS, 0 FAIL, 2 NOTE（unauthorized/kwin-does-not-gate、unauthorized/injection-accepted）"
+      duration: "main 8.9 s, ime 25.6 s, kglobalaccel 2.4 s"
+      evidence: .specflow/changes/phase11-gpui-wayland/evidence/wayland-platform-acceptance.txt
+      scenarios:
+        - "粘贴注入：probe 写 hello1 + 常驻设备 Ctrl+V → kdialog 读回 hello1"
+        - "预热不切换输入法（--ime，fcitx5+Rime 副本）：app 启动预热后 nihao+空格 仍为“你好”（你好你好）；反向对照单击 Shift 得到 'nihao '，证明判定有区分度"
+        - "未授权退化：见 decision_request（NOTE）；复制先于注入、data-control 仍可用已 PASS"
+        - "多格式读回：wl-paste --list-types 含 text/html、text/plain、text/plain;charset=utf-8；text/html 字节一致；12 MiB 完整读回（16 ms）"
+        - "被接管释放：wl-copy 后 CLIP_RELEASED、新内容生效、text/html 不再提供、owns_selection=false"
+        - "单实例：socket 0600；--toggle 转发 exit 0 且实例收到 ToggleSearch；第二实例拒绝启动；--quit 后 socket 删除；无实例 exit 2；kill -9 残留 socket 被新实例清理并可转发"
+        - "能力检测：sessionType=wayland、layerShell/dataControl/fakeInput=true（paster-probe）、plasmaVersion 6.8.1"
+        - "KGlobalAccel（额外，嵌套 KWin 保留全局快捷键、私有总线与 XDG_CONFIG_HOME）：注册 Alt+O；他组件占 Ctrl+Alt+K 后更换 → SHORTCUT_CONFLICT 且 Alt+O 仍生效；fake_input 键盘按 Alt+O 与 invokeShortcut 均送达 ToggleSearch；kglobalshortcutsrc 只写在私有目录"
+        - "隔离：每个会话 isolation-* 检查（嵌套 socket、私有 XDG_RUNTIME_DIR 无其他合成器 socket、私有 D-Bus、私有 XDG 目录、无 DISPLAY）；运行前后用户 fcitx5/Rime 文件清单一致"
+  dependencies:
+    - "wayland-client 0.31.15、wayland-protocols 0.32.13（client, staging）、wayland-protocols-plasma 0.3.12（client）"
+    - "zbus 5.19.0（async-io + blocking-api；未用 6.2.1：ksni 0.3.7 依赖 zbus 5，避免两份 zbus）"
+    - "ksni 0.3.7（async-io + blocking，不引入 tokio）"
+    - "async-channel 2.5.0；libc 0.2；serde 1（已在 lock 中）"
+  fake_input_detection_method: >-
+    capability::detect(Some(&paster)) 以常驻设备的实时探测为准（已认证、已预热的设备完成合成器 roundtrip，
+    失效则重建一次）；未传入 Paster 时只看注册表是否公开 org_kde_kwin_fake_input v4+，不额外创建设备
+    （遵守“进程内唯一常驻设备”约束）。依据：KWin 对受限接口的唯一可观测手段是隐藏全局对象；
+    但 KWin 6.8.1 实测已不隐藏（见 decision_request），因此在当前平台上该检测等价于“协议存在且设备可用”。
+unresolved_issues:
+  - >-
+    needs_decision：“未授权时退化”场景在 KWin 6.8.1 上无法构造（见 decision_request）；tasks 2.7 因此未勾选。
+    其余场景全部自动通过。
+  - >-
+    core 端口：G1 的 searchis-core::ports 只有 TextClipboard、FormatClipboard、WindowManager、FileOpener；
+    design.md 提到的 PasteInjector、Autostart、ShortcutRegistrar 尚不存在（契约禁止本 slice 修改 core）。
+    本 slice 以具体类型提供：paster::Paster（inject_ctrl_v/available/probe）、autostart::Autostart、
+    kglobalaccel::GlobalShortcut；G4 按 tasks 4.3 新增 PasteInjector 端口时可直接为 Paster 实现。
+    WaylandClipboard 已实现现有 TextClipboard/FormatClipboard，SystemFileOpener 已实现 FileOpener。
+  - >-
+    IPC 约定（供 G3）：启动时 IpcServer::bind()；返回 AlreadyRunning 时用 ipc::send_with_retry 转发并以
+    0 退出，SendError::NoInstance 表示应启动新实例。命令行解析用 AppCommand::from_cli_flag（兼容 Tauri 版别名）。
+    Autostart 的 Exec 参数（如 --background）由 G3 决定。
+  - >-
+    验收运行中曾出现一次 host/ime-data-untouched 失败（同一运行前后用户 fcitx5/Rime 清单不同），复跑通过，
+    事后 20 分钟内这些目录没有文件被修改，推测为真实会话 fcitx5 的临时/锁文件；run.sh 已改为在失败时列出变化路径以便归因。
+  - >-
+    pending_human（tasks 2.8，未勾选）：真实会话托盘显示与菜单、真实 Alt+O 唤起、粘贴到真实应用。
+    托盘在嵌套 KWin 无 Plasma 面板，自动化以私有总线 Watcher 替身验证注册/重注册/激活。

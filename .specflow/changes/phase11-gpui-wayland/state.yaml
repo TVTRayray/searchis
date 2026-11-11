@@ -1,7 +1,7 @@
 change_id: phase11-gpui-wayland
 state: ready
 created_at: 2026-11-11T03:32:13.145Z
-updated_at: 2026-11-11T08:08:00.194Z
+updated_at: 2026-11-11T08:54:18.453Z
 specs:
   - id: app-architecture
     title: G1 Cargo workspace 与 searchis-core 抽取
@@ -20,7 +20,7 @@ specs:
     qa_report: reviews/reviewer-mwbu409v-j20eb.md
   - id: wayland-platform
     title: G2 KDE Wayland 平台适配层与隔离验收
-    state: ready
+    state: qa_passed
     depends_on:
       - app-architecture
     paths:
@@ -29,10 +29,10 @@ specs:
       - Cargo.toml
       - Cargo.lock
     qa_attempts: 0
-    qa_report: null
+    qa_report: reviews/reviewer-mwbvpqdf-nm7ha.md
   - id: app-shell
     title: G3 gpui-kit 应用外壳、主题与常驻生命周期
-    state: todo
+    state: ready
     depends_on:
       - wayland-platform
     paths:
@@ -203,5 +203,62 @@ history:
   - at: 2026-11-11T08:08:00.194Z
     event: spec_ready
     detail: wayland-platform
+  - at: 2026-11-11T08:08:20.249Z
+    event: task_dispatched
+    detail: implementer:implementer-mwbu79js-i31kt:wayland-platform:route=implementer
+  - at: 2026-11-11T08:08:20.253Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-11T08:46:17.353Z
+    event: decision_required
+    detail: G2 wayland-platform 已实现：searchis-platform 提供 paster（常驻 KWin fake_input
+      v4..=5， authenticate 后零位移 pointer_motion 预热，固定 LEFTCTRL↓ V↓ V↑ LEFTCTRL↑
+      每步 roundtrip， 后台线程 + 通道，失效时下一次请求实时重建，错误码
+      X11_AUTOMATION_UNAVAILABLE）、clipboard （ext_data_control_v1 常驻持有者线程与独立连接，实现
+      core TextClipboard/FormatClipboard， roundtrip 确认后返回，Send 按 MIME
+      在独立线程写管道，Cancelled 释放，新写入替换旧源， 纯文本四个别名，text/plain 自动补
+      text/plain;charset=utf-8，不读取他人剪贴板）、kglobalaccel （zbus 进程内，KF6 QKeySequence
+      方法，组件 searchis / 动作 toggle_picker 与 Tauri 版一致， 冲突或失败保留原值并返回
+      SHORTCUT_CONFLICT / KGLOBALACCEL_UNAVAILABLE，globalShortcutPressed →
+      ToggleSearch）、tray（ksni，FR-TRAY-01 六项菜单、左键 → ShowManager，Watcher 缺失不失败、
+      出现/重启后同名重新注册）、ipc（$XDG_RUNTIME_DIR/searchis.sock，flock 单实例锁，0600 +
+      SO_PEERCRED， ok/err 应答，残留 socket 清理，命令
+      toggle/show-search/show-manager/new-snippet/settings/about/quit）、
+      files（xdg-open/xdg-mime/.desktop 参数数组启动，实现 FileOpener）、autostart（XDG
+      Autostart io.searchis.desktop，真实状态回填、原子写、回读校验与回滚）、capability（发行版、Plasma
+      版本、 会话、KGlobalAccel、data-control、layer-shell、fake_input、托盘 Watcher
+      实测值），以及统一的 PlatformEvent/AppCommand + async_channel。tools/acceptance 提供
+      run.sh（私有 D-Bus + 嵌套 kwin_wayland --virtual，独立 Wayland socket /
+      XDG_RUNTIME_DIR / XDG_CONFIG_HOME / XDG_DATA_HOME， 临时 .desktop 授权，--ime
+      只读复制 fcitx5/Rime）、常驻 fake_input 键盘驱动与被测 probe。 单元/总线测试与验收全部通过（59 PASS / 0
+      FAIL / 2 NOTE）。需要决定的唯一事项：Delta Spec 场景“未授权时退化”的 GIVEN 在目标 KWin 6.8.1
+      上不成立——KWin 6.8.1 已不按 .desktop 的 X-KDE-Wayland-Interfaces 限制
+      org_kde_kwin_fake_input（libkwin 中已无该限制代码；嵌套实测未授权
+      可执行文件能看到该全局对象且注入生效），因此该场景无法按原文自动通过，宪法 §5 / PRD D-21 中 “依赖 .desktop
+      授权”的表述也与平台事实不符。
+  - at: 2026-11-11T08:48:11.548Z
+    event: human_resolution
+    detail: "ready: 人工决策 A：fake_input 场景改为不可用时退化，规划工件已更新"
+  - at: 2026-11-11T08:48:11.661Z
+    event: task_dispatched
+    detail: implementer:implementer-mwbvmirv-l7plw:wayland-platform:route=implementer
+  - at: 2026-11-11T08:48:11.664Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-11T08:50:33.292Z
+    event: implementation_completed
+    detail: wayland-platform
+  - at: 2026-11-11T08:50:41.479Z
+    event: task_dispatched
+    detail: reviewer:reviewer-mwbvpqdf-nm7ha:wayland-platform:route=reviewer
+  - at: 2026-11-11T08:50:41.486Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-11T08:54:18.453Z
+    event: qa_passed
+    detail: wayland-platform
+  - at: 2026-11-11T08:54:18.453Z
+    event: spec_ready
+    detail: app-shell
 labels:
   - migration

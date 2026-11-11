@@ -16,13 +16,13 @@
 
 ## wayland-platform: G2 KDE Wayland 平台适配层与隔离验收
 
-- [ ] 2.1 `paster`：常驻 fake_input、非按键预热、固定 Ctrl+V、可用性与授权检测
-- [ ] 2.2 `clipboard`：ext-data-control 持有者，`TextClipboard`/`FormatClipboard`，MIME 补全规则
-- [ ] 2.3 `kglobalaccel`（zbus，组件名与动作 ID 沿用）、`tray`（ksni，FR-TRAY-01）、`ipc`（单实例与命令）
-- [ ] 2.4 `files`（xdg-open、desktop 启动）、`autostart`、`capability` 检测
-- [ ] 2.5 平台事件/应用命令通道
-- [ ] 2.6 `tools/acceptance/`：run.sh、常驻键盘驱动、可选输入法场景（只读复制 fcitx5/Rime 数据）、PASS/FAIL 汇总
-- [ ] 2.7 单元测试 + 隔离验收场景全部通过
+- [x] 2.1 `paster`：常驻 fake_input、非按键预热、固定 Ctrl+V、可用性与授权检测
+- [x] 2.2 `clipboard`：ext-data-control 持有者，`TextClipboard`/`FormatClipboard`，MIME 补全规则
+- [x] 2.3 `kglobalaccel`（zbus，组件名与动作 ID 沿用）、`tray`（ksni，FR-TRAY-01）、`ipc`（单实例与命令）
+- [x] 2.4 `files`（xdg-open、desktop 启动）、`autostart`、`capability` 检测
+- [x] 2.5 平台事件/应用命令通道
+- [x] 2.6 `tools/acceptance/`：run.sh、常驻键盘驱动、可选输入法场景（只读复制 fcitx5/Rime 数据）、PASS/FAIL 汇总
+- [x] 2.7 单元测试 + 隔离验收场景全部通过
 - [ ] 2.8 实机：真实会话托盘显示与菜单、`Alt+O` 信号送达、粘贴到真实应用
 
 ## app-shell: G3 gpui-kit 应用外壳、主题与常驻生命周期

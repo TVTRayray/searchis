@@ -1,6 +1,12 @@
 [workspace]
 resolver = "2"
-members = ["crates/searchis-core", "crates/searchis-platform", "crates/searchis-app"]
+members = [
+    "crates/searchis-core",
+    "crates/searchis-platform",
+    "crates/searchis-app",
+    # 嵌套 KWin 验收的测试驱动（只用于 tools/acceptance/run.sh，不进入发布二进制）。
+    "tools/acceptance",
+]
 # src-tauri 保留独立 Cargo.lock，避免 Tauri 依赖污染 workspace 锁文件；以路径依赖引用 core。
 exclude = ["src-tauri", "spike"]
 
@@ -9,5 +15,6 @@ edition = "2021"
 
 [workspace.dependencies]
 searchis-core = { path = "crates/searchis-core" }
+searchis-platform = { path = "crates/searchis-platform" }
 # gpui 与 gpui-kit 必须锁定确切版本；升级单独成 slice。
 gpui-kit = { version = "=0.9.1", features = ["tree-sitter-bash", "tree-sitter-sql", "tree-sitter-yaml", "tree-sitter-toml"] }

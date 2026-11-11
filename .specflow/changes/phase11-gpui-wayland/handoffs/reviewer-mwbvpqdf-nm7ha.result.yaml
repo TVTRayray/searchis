@@ -1,0 +1,23 @@
+task_id: reviewer-mwbvpqdf-nm7ha
+lease_id: lease-mwbvpqdf-yzhw5
+outcome: completed
+summary: >-
+  G2 wayland-platform 审查通过。paster 单元测试覆盖方案 A 的“fake_input 不可用时退化”全部情形；
+  cargo test --workspace 与 src-tauri 测试通过；tools/acceptance/run.sh --ime 复跑 59 PASS / 0 FAIL / 2 NOTE
+  （NOTE 为 KWin 6.8.1 不限制 fake_input 的平台事实）。发现一处低优先级的运行器健壮性问题
+  （首次运行曾无输出以退出码 1 结束，复跑通过，未证实根因）。改动在范围内，未触碰真实会话。
+evidence:
+  changed_files:
+    - .specflow/changes/phase11-gpui-wayland/reviews/reviewer-mwbvpqdf-nm7ha.md
+    - .specflow/changes/phase11-gpui-wayland/handoffs/reviewer-mwbvpqdf-nm7ha.result.yaml
+  test_results:
+    - "cargo test -p searchis-platform: 42 unit + kglobalaccel_bus 4 + tray_bus 1 passed"
+    - "cargo test --workspace: passed (core 207 passed/1 ignored, compat 4)"
+    - "cd src-tauri && cargo test: 11 passed"
+    - "tools/acceptance/run.sh --no-build --ime: exit 0, 59 PASS / 0 FAIL / 2 NOTE, ~37 s"
+    - "tools/acceptance/run.sh --ime (first run): exit 1 with no result output; not reproduced on rerun"
+unresolved_issues:
+  - "低优先级（非阻塞）：run.sh 在 set -euo pipefail 下对用户真实 fcitx5/Rime 目录做 find|sort，疑似在文件被真实 fcitx5 改动时提前退出（首次运行未输出汇总，推测未验证）；建议 ime_listing 加 || true。"
+  - "pending_human（tasks 2.8）：真实会话托盘显示与菜单、Alt+O 信号送达、粘贴到真实应用。"
+  - "core 端口 PasteInjector / Autostart / ShortcutRegistrar 尚不存在，平台层以具体类型提供，待 G4 接线（承接自 implementer result）。"
+verdict: pass
