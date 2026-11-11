@@ -44,21 +44,28 @@ mod tests {
     #[test]
     fn uri_encodes_non_ascii_and_spaces_and_keeps_slashes() {
         let uri = file_uri(Path::new("/home/u/模板/a b.pdf"));
-        assert_eq!(
-            uri,
-            "file:///home/u/%E6%A8%A1%E6%9D%BF/a%20b.pdf"
-        );
+        assert_eq!(uri, "file:///home/u/%E6%A8%A1%E6%9D%BF/a%20b.pdf");
     }
 
     #[test]
     fn convert_provides_uri_list_gnome_copied_and_plain_path() {
         let set = convert(Path::new("/t/x y.pdf")).unwrap();
         let get = |name: &str| {
-            String::from_utf8(set.formats.iter().find(|(n, _)| n == name).unwrap().1.clone())
-                .unwrap()
+            String::from_utf8(
+                set.formats
+                    .iter()
+                    .find(|(n, _)| n == name)
+                    .unwrap()
+                    .1
+                    .clone(),
+            )
+            .unwrap()
         };
         assert_eq!(get("text/uri-list"), "file:///t/x%20y.pdf\r\n");
-        assert_eq!(get("x-special/gnome-copied-files"), "copy\nfile:///t/x%20y.pdf");
+        assert_eq!(
+            get("x-special/gnome-copied-files"),
+            "copy\nfile:///t/x%20y.pdf"
+        );
         assert_eq!(get("text/plain"), "/t/x y.pdf");
         assert_eq!(get("UTF8_STRING"), "/t/x y.pdf");
     }

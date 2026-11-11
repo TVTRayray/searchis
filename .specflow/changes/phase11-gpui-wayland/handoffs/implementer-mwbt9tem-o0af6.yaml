@@ -1,0 +1,29 @@
+task_id: implementer-mwbt9tem-o0af6
+change_id: phase11-gpui-wayland
+role: implementer
+target_spec: app-architecture
+adapter: herdr
+lease_id: lease-mwbt9tem-p64mz
+inputs:
+  - proposal.md
+  - tasks.md
+  - specs/app-architecture.md
+  - design.md
+  - ux-design.md
+allowed_paths:
+  - Cargo.toml
+  - Cargo.lock
+  - .cargo/**
+  - crates/searchis-core/**
+  - src-tauri/**
+  - .gitignore
+  - .specflow/changes/phase11-gpui-wayland/**
+expected_outputs:
+  - result
+test_commands:
+  - cargo test -p <crate> <scoped test filter>
+  - cargo test --workspace
+  - cd src-tauri && cargo test
+  - tools/acceptance/run.sh
+next_on_success: reviewing
+subagents: forbidden

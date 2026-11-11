@@ -8,7 +8,15 @@ fn to_bytes(book: &umya_spreadsheet::Workbook) -> Vec<u8> {
 }
 
 fn get<'a>(set: &'a FormatSet, name: &str) -> String {
-    String::from_utf8(set.formats.iter().find(|(n, _)| n == name).unwrap().1.clone()).unwrap()
+    String::from_utf8(
+        set.formats
+            .iter()
+            .find(|(n, _)| n == name)
+            .unwrap()
+            .1
+            .clone(),
+    )
+    .unwrap()
 }
 
 /// 覆盖预研样本（test2.xml）里 WPS 已验证可还原的特性：合并、字体、填充、边框、对齐、
@@ -20,7 +28,11 @@ fn sample() -> Vec<u8> {
     sheet.cell_mut("A1").set_value("标题 <&>");
     {
         let style = sheet.style_mut("A1");
-        style.font_mut().set_bold(true).set_italic(true).set_size(16.0);
+        style
+            .font_mut()
+            .set_bold(true)
+            .set_italic(true)
+            .set_size(16.0);
         style.font_mut().set_name("Noto Sans");
         style.font_mut().color_mut().set_argb_str("FFFF0000");
         style
@@ -51,7 +63,10 @@ fn sample() -> Vec<u8> {
     sheet.cell_mut("C2").set_value_bool(true);
     sheet.cell_mut("A3").set_value_number(2);
     sheet.cell_mut("B3").set_value_number(3);
-    sheet.cell_mut("C3").set_formula("A3*B3").set_formula_result_default("6");
+    sheet
+        .cell_mut("C3")
+        .set_formula("A3*B3")
+        .set_formula_result_default("6");
     sheet.cell_mut("A4").set_value("a\tb\n\"q\"");
     sheet.cell_mut("A5").set_value("纵向并");
     sheet.add_merge_cells("A5:A6");
@@ -78,13 +93,22 @@ fn spreadsheet_ml_has_expanded_styles_and_no_parent_or_formula() {
     // 未声明下划线的字体不得出现下划线（umya 的 underline() 会误报 single）
     assert_eq!(xml.matches("ss:Underline").count(), 0, "{xml}");
     assert!(xml.contains("ss:Color=\"#FF0000\""), "{xml}");
-    assert!(xml.contains("<Interior ss:Color=\"#FFFF00\" ss:Pattern=\"Solid\"/>"), "{xml}");
+    assert!(
+        xml.contains("<Interior ss:Color=\"#FFFF00\" ss:Pattern=\"Solid\"/>"),
+        "{xml}"
+    );
     assert!(xml.contains("ss:Horizontal=\"Center\"") && xml.contains("ss:WrapText=\"1\""));
-    assert!(xml.contains("<Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"3\""), "{xml}");
+    assert!(
+        xml.contains("<Border ss:Position=\"Bottom\" ss:LineStyle=\"Continuous\" ss:Weight=\"3\""),
+        "{xml}"
+    );
     // 数字格式与值类型
     assert!(xml.contains("<NumberFormat ss:Format=\"#,##0.00\"/>"));
     assert!(xml.contains("<Data ss:Type=\"Number\">1234.5</Data>"));
-    assert!(xml.contains("<Data ss:Type=\"DateTime\">2023-03-15T12:00:00.000</Data>"), "{xml}");
+    assert!(
+        xml.contains("<Data ss:Type=\"DateTime\">2023-03-15T12:00:00.000</Data>"),
+        "{xml}"
+    );
     assert!(xml.contains("<Data ss:Type=\"Boolean\">1</Data>"));
     // 公式写缓存值
     assert!(xml.contains("<Data ss:Type=\"Number\">6</Data>"), "{xml}");
@@ -103,7 +127,10 @@ fn every_referenced_style_id_is_defined() {
     let xml = get(&set, "XML Spreadsheet");
     for part in xml.split("ss:StyleID=\"").skip(1) {
         let id = part.split('"').next().unwrap();
-        assert!(xml.contains(&format!("<Style ss:ID=\"{id}\"")), "missing {id}");
+        assert!(
+            xml.contains(&format!("<Style ss:ID=\"{id}\"")),
+            "missing {id}"
+        );
     }
 }
 
@@ -146,7 +173,11 @@ fn formula_without_cached_value_becomes_empty_with_note() {
     sheet.cell_mut("A1").set_value_number(1);
     sheet.cell_mut("B1").set_formula("A1+1");
     let set = convert(&to_bytes(&book)).unwrap();
-    assert!(set.notes.iter().any(|n| n.contains("没有缓存值")), "{:?}", set.notes);
+    assert!(
+        set.notes.iter().any(|n| n.contains("没有缓存值")),
+        "{:?}",
+        set.notes
+    );
     assert!(!get(&set, "XML Spreadsheet").contains("ss:Formula"));
 }
 
@@ -156,14 +187,22 @@ fn over_cell_limit_is_rejected_and_limit_itself_is_allowed() {
     let sheet = book.sheet_mut(0).unwrap();
     sheet.cell_mut((250, 200)).set_value("x"); // 50,000 个格子
     assert!(convert(&to_bytes(&book)).is_ok());
-    book.sheet_mut(0).unwrap().cell_mut((250, 201)).set_value("x"); // 50,200
+    book.sheet_mut(0)
+        .unwrap()
+        .cell_mut((250, 201))
+        .set_value("x"); // 50,200
     let error = convert(&to_bytes(&book)).unwrap_err();
     assert_eq!(error.code, "FORMAT_COPY_TOO_LARGE");
 }
 
 #[test]
 fn corrupt_or_non_xlsx_input_is_rejected_without_panicking() {
-    for bytes in [&b""[..], b"not a zip", b"PK\x03\x04garbage", &[0xD0, 0xCF, 0x11, 0xE0, 0, 0, 0, 0]] {
+    for bytes in [
+        &b""[..],
+        b"not a zip",
+        b"PK\x03\x04garbage",
+        &[0xD0, 0xCF, 0x11, 0xE0, 0, 0, 0, 0],
+    ] {
         assert_eq!(convert(bytes).unwrap_err().code, "FORMAT_COPY_FAILED");
     }
 }
@@ -197,7 +236,9 @@ fn qa_perf_5000_cell_workbook_p95() {
     let sheet = book.sheet_mut(0).unwrap();
     for r in 1..=100u32 {
         for c in 1..=50u32 {
-            sheet.cell_mut((c, r)).set_value_number(f64::from(r * c) + 0.25);
+            sheet
+                .cell_mut((c, r))
+                .set_value_number(f64::from(r * c) + 0.25);
             if c % 5 == 0 {
                 sheet.style_mut((c, r)).font_mut().set_bold(true);
             }
@@ -212,6 +253,9 @@ fn qa_perf_5000_cell_workbook_p95() {
         })
         .collect();
     times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    eprintln!("NFR-PERF-06 xlsx 5,000 cells: p95={:.1} ms max={:.1} ms", times[94], times[99]);
+    eprintln!(
+        "NFR-PERF-06 xlsx 5,000 cells: p95={:.1} ms max={:.1} ms",
+        times[94], times[99]
+    );
     assert!(times[94] < 1000.0);
 }

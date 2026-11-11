@@ -86,7 +86,11 @@ fn insert_snippet(
     let aliases = serde_json::to_string(&item.aliases).map_err(write_failed)?;
     let tags = serde_json::to_string(&item.tags).map_err(write_failed)?;
     let is_file = file.is_some();
-    let content_norm = if is_file { String::new() } else { item.content.to_lowercase() };
+    let content_norm = if is_file {
+        String::new()
+    } else {
+        item.content.to_lowercase()
+    };
     transaction
         .execute(
             "INSERT INTO snippets (
@@ -141,7 +145,11 @@ fn update_snippet(
     let aliases = serde_json::to_string(&item.aliases).map_err(write_failed)?;
     let tags = serde_json::to_string(&item.tags).map_err(write_failed)?;
     let is_file = file.is_some();
-    let content_norm = if is_file { String::new() } else { item.content.to_lowercase() };
+    let content_norm = if is_file {
+        String::new()
+    } else {
+        item.content.to_lowercase()
+    };
     transaction
         .execute(
             "UPDATE snippets SET
@@ -189,7 +197,10 @@ fn update_snippet(
 
 fn delete_snippet(transaction: &Transaction<'_>, id: &str) -> Result<(), AppError> {
     transaction
-        .execute("DELETE FROM create_requests WHERE snippet_id = ?1", params![id])
+        .execute(
+            "DELETE FROM create_requests WHERE snippet_id = ?1",
+            params![id],
+        )
         .map_err(write_failed)?;
     transaction
         .execute("DELETE FROM snippets WHERE id = ?1", params![id])
@@ -207,13 +218,18 @@ impl Repository {
             ))
             .map_err(write_failed)?;
         let rows = statement.query_map([], row_to_file).map_err(write_failed)?;
-        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(write_failed)
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(write_failed)
     }
 
     pub fn file_row_count(&self) -> Result<i64, AppError> {
         let connection = self.connection.lock().map_err(write_failed)?;
         connection
-            .query_row("SELECT COUNT(*) FROM snippets WHERE kind = 'file'", [], |row| row.get(0))
+            .query_row(
+                "SELECT COUNT(*) FROM snippets WHERE kind = 'file'",
+                [],
+                |row| row.get(0),
+            )
             .map_err(write_failed)
     }
 
@@ -234,7 +250,8 @@ impl Repository {
                 })
             })
             .map_err(write_failed)?;
-        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(write_failed)
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(write_failed)
     }
 
     /// 在单一事务内应用导入计划。`between` 在全部数据库写入之后、提交之前执行
@@ -273,7 +290,11 @@ impl Repository {
                 outcome.replaced += 1;
             }
             // 被覆盖的文件条目先让出相对路径，避免互换路径时撞唯一索引。
-            for snippet in plan.snippets.iter().filter(|s| s.update && s.file.is_some()) {
+            for snippet in plan
+                .snippets
+                .iter()
+                .filter(|s| s.update && s.file.is_some())
+            {
                 transaction
                     .execute(
                         "UPDATE snippets SET file_rel_path = '.import-pending/' || id WHERE id = ?1",
@@ -302,7 +323,10 @@ impl Repository {
             }
             self.check_injected_failure()?;
             between()?;
-            if self.fail_import_commit.load(std::sync::atomic::Ordering::SeqCst) {
+            if self
+                .fail_import_commit
+                .load(std::sync::atomic::Ordering::SeqCst)
+            {
                 // 模拟 COMMIT 本身失败：事务随 drop 回滚。
                 drop(transaction);
                 return Err(write_failed(()));

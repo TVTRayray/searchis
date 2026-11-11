@@ -1,13 +1,13 @@
 use chrono::Utc;
 
 use crate::{
-    clipboard::ClipboardWriter,
     error::AppError,
     model::{
         CopyInput, CopyOutcome, CreateSnippetInput, Group, GroupCreateInput, GroupDeleteInput,
         GroupDeleteOutcome, GroupDeletePreview, GroupUpdateInput, PrepareNewOutcome, SearchInput,
         SearchResponse, SearchResultItem, Settings, SettingsResponse, Snippet, UpdateSnippetInput,
     },
+    ports::{FileOpener, TextClipboard},
     storage::Repository,
     validation::{normalize_key, validate_create, validate_group_name, validate_update},
 };
@@ -23,6 +23,8 @@ pub struct SnippetService {
     templates: Option<TemplateFs>,
     /// SPEC-24：备份导入的暂存会话与互斥状态。
     backup: backup::BackupState,
+    /// 打开文件/目录的平台端口；未注入（单元测试）时打开操作返回 TEMPLATE_OPEN_FAILED。
+    file_opener: Option<std::sync::Arc<dyn FileOpener>>,
 }
 
 impl SnippetService {
@@ -31,7 +33,23 @@ impl SnippetService {
             repository,
             templates: None,
             backup: backup::BackupState::default(),
+            file_opener: None,
         }
+    }
+
+    /// 注入 `xdg-open`/`.desktop` 启动端口。
+    pub fn with_file_opener(mut self, opener: std::sync::Arc<dyn FileOpener>) -> Self {
+        self.file_opener = Some(opener);
+        self
+    }
+
+    pub(crate) fn opener(&self) -> Result<&dyn FileOpener, AppError> {
+        self.file_opener.as_deref().ok_or_else(|| {
+            AppError::new(
+                "TEMPLATE_OPEN_FAILED",
+                "无法启动 xdg-open，请安装 xdg-utils。",
+            )
+        })
     }
 
     /// 结果条目：分组名在返回时按 group_id 解析，不进入片段本身。
@@ -110,7 +128,7 @@ impl SnippetService {
     pub fn copy(
         &self,
         input: CopyInput,
-        clipboard: &dyn ClipboardWriter,
+        clipboard: &dyn TextClipboard,
     ) -> Result<CopyOutcome, AppError> {
         if uuid::Uuid::parse_str(&input.operation_id).is_err() {
             return Err(AppError::validation(
@@ -178,8 +196,8 @@ impl SnippetService {
     pub fn paste(
         &self,
         input: crate::model::PasteInput,
-        clipboard: &dyn crate::clipboard::ClipboardWriter,
-        window_manager: &dyn crate::platform::WindowManager,
+        clipboard: &dyn crate::ports::TextClipboard,
+        window_manager: &dyn crate::ports::WindowManager,
     ) -> Result<crate::model::PasteOutcome, AppError> {
         // 1. 取片段
         let snippet = self.get(&input.snippet_id)?;
@@ -351,12 +369,7 @@ impl SnippetService {
                     serde_json::Value::String(text) => {
                         Some(crate::templates::export::validate_export_dir(text.trim())?)
                     }
-                    _ => {
-                        return Err(AppError::validation(
-                            "exportDir",
-                            "必须是字符串或 null。",
-                        ))
-                    }
+                    _ => return Err(AppError::validation("exportDir", "必须是字符串或 null。")),
                 };
             }
             "openWithByExtension" => {
@@ -577,7 +590,7 @@ fn to_search_item(snippet: &Snippet, group_name: Option<String>) -> SearchResult
 /// 任一步失败退化为 "degraded"（内容已在剪贴板中）。`enabled=false` 时不做任何注入。
 pub(crate) fn auto_paste_step(
     enabled: bool,
-    window_manager: &dyn crate::platform::WindowManager,
+    window_manager: &dyn crate::ports::WindowManager,
 ) -> (String, bool) {
     if !enabled {
         return ("copied".into(), false);
@@ -617,7 +630,7 @@ mod tests {
         written: std::sync::Mutex<Vec<String>>,
     }
 
-    impl ClipboardWriter for FakeClipboard {
+    impl TextClipboard for FakeClipboard {
         fn write_text(&self, text: String) -> Result<(), AppError> {
             if self.fail {
                 return Err(AppError::new("CLIPBOARD_WRITE_FAILED", "模拟剪贴板失败"));
@@ -828,7 +841,7 @@ mod tests {
     // === SPEC-03: paste transaction tests ===
 
     use crate::model::PasteInput;
-    use crate::platform::{WindowHandle, WindowManager};
+    use crate::ports::{WindowHandle, WindowManager};
 
     /// 测试替身：模拟 X11 窗口管理。
     struct FakeWindowManager {
@@ -956,7 +969,10 @@ mod tests {
         let service = SnippetService::new(repo);
         let (mut settings, revision) = service.repository.get_settings().unwrap();
         settings.auto_paste = false;
-        service.repository.update_settings(&settings, revision).unwrap();
+        service
+            .repository
+            .update_settings(&settings, revision)
+            .unwrap();
         let created = create_snippet(&service, "ap-off", "hello");
         let wm = FakeWindowManager {
             inject_available: true,
@@ -1131,8 +1147,7 @@ mod tests {
     fn file_template_is_searchable_but_copy_and_paste_are_unsupported() {
         let directory = tempfile::tempdir().unwrap();
         let repo = Repository::open(directory.path()).unwrap();
-        let service =
-            SnippetService::new(repo).with_templates(directory.path().join("templates"));
+        let service = SnippetService::new(repo).with_templates(directory.path().join("templates"));
         let source = directory.path().join("报销单.xlsx");
         std::fs::write(&source, b"PK-fake").unwrap();
         let outcome = service

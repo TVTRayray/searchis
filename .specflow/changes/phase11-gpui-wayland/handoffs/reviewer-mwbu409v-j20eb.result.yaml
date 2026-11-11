@@ -1,0 +1,19 @@
+task_id: reviewer-mwbu409v-j20eb
+lease_id: lease-mwbu409v-wbyx1
+outcome: completed
+summary: >
+  G1 app-architecture 审查通过：workspace 三层结构、core 无 UI/平台依赖（cargo tree 无命中）、
+  端口 trait、路径/数据兼容测试、gpui-kit =0.9.1 声明均到位；cargo test --workspace 与
+  cd src-tauri && cargo test 均通过，用例数 222+1 ignored ≥ 迁移前 218+1 ignored，改动在 allowed 范围内。
+evidence:
+  changed_files:
+    - .specflow/changes/phase11-gpui-wayland/reviews/reviewer-mwbu409v-j20eb.md
+    - .specflow/changes/phase11-gpui-wayland/handoffs/reviewer-mwbu409v-j20eb.result.yaml
+  test_results:
+    - "cargo test --workspace: passed (core 207 passed/1 ignored, compat 4 passed)"
+    - "cd src-tauri && cargo test: 11 passed"
+    - "cargo tree -p searchis-core -e normal | grep -iE 'tauri|x11rb|zbus|gpui|wayland': no match"
+unresolved_issues:
+  - "低优先级：根 Cargo.lock 暂无 gpui-kit 条目（无成员依赖它），“lock 中仅一个版本”场景待首个使用 gpui-kit 的 slice 核对。"
+  - "夹具由 core 当前存储代码生成而非迁移前二进制（存储模块为纯重命名，风险低）。"
+verdict: pass

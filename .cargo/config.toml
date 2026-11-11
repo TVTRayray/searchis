@@ -1,0 +1,10 @@
+# 依赖源说明（G1，2026-11-11 实测）：
+# 曾记录 rsproxy 缺少 gpui-fast 0.1.14 导致 gpui-kit 的 `test-support` 无法解析；
+# 本次在用户级 rsproxy-sparse 源下 `cargo generate-lockfile` 与 `cargo check`
+# （gpui-kit =0.9.1 + test-support）均成功，问题不再复现，因此不覆盖源。
+# 若后续再出现解析失败，可在此处改用官方 sparse 索引：
+#
+# [source.crates-io]
+# replace-with = "crates-io-official"
+# [source.crates-io-official]
+# registry = "sparse+https://index.crates.io/"

@@ -13,7 +13,7 @@ use crate::{
         PasteOutcome, TemplateExportInput, TemplateExportOutcome, TemplateFormatCopyInput,
         TemplateFormatCopyOutcome,
     },
-    platform::{x11_clipboard::FormatClipboard, WindowManager},
+    ports::{FormatClipboard, WindowManager},
     storage::FileRow,
     templates::{export, MAX_FILE_BYTES},
 };
@@ -67,14 +67,14 @@ impl SnippetService {
         clipboard.set_formats(set.formats)?;
         let (action, target_valid) =
             auto_paste_step(input.auto_paste && setting_enabled, window_manager);
-        let (updated, counted) = self
-            .record_usage(&input.id, &input.operation_id)
-            .map_err(|_| {
-                AppError::new(
-                    "DB_WRITE_FAILED",
-                    "已复制到剪贴板，但使用统计未更新。请稍后重试。",
-                )
-            })?;
+        let (updated, counted) =
+            self.record_usage(&input.id, &input.operation_id)
+                .map_err(|_| {
+                    AppError::new(
+                        "DB_WRITE_FAILED",
+                        "已复制到剪贴板，但使用统计未更新。请稍后重试。",
+                    )
+                })?;
         Ok(TemplateFormatCopyOutcome {
             paste: PasteOutcome {
                 snippet: self.item_for(&updated),
@@ -150,7 +150,7 @@ mod tests {
     use super::*;
     use crate::{
         model::{Snippet, TemplateImportInput},
-        platform::WindowHandle,
+        ports::WindowHandle,
         storage::Repository,
     };
 
@@ -210,7 +210,10 @@ mod tests {
         let service = SnippetService::new(repo).with_templates(root.clone());
         let (mut settings, revision) = service.repository.get_settings().unwrap();
         settings.export_dir = Some(exports.to_string_lossy().into_owned());
-        service.repository.update_settings(&settings, revision).unwrap();
+        service
+            .repository
+            .update_settings(&settings, revision)
+            .unwrap();
         Env {
             _dir: dir,
             service,
@@ -242,7 +245,13 @@ mod tests {
             clipboard: &FakeFormats,
             wm: &FakeWm,
         ) -> Result<TemplateFormatCopyOutcome, AppError> {
-            self.copy_with(id, &uuid::Uuid::new_v4().to_string(), auto_paste, clipboard, wm)
+            self.copy_with(
+                id,
+                &uuid::Uuid::new_v4().to_string(),
+                auto_paste,
+                clipboard,
+                wm,
+            )
         }
 
         fn copy_with(
@@ -271,7 +280,10 @@ mod tests {
         fn set_auto_paste(&self, value: bool) {
             let (mut settings, revision) = self.service.repository.get_settings().unwrap();
             settings.auto_paste = value;
-            self.service.repository.update_settings(&settings, revision).unwrap();
+            self.service
+                .repository
+                .update_settings(&settings, revision)
+                .unwrap();
         }
 
         fn export(&self, id: &str, operation_id: &str) -> Result<TemplateExportOutcome, AppError> {
@@ -304,20 +316,27 @@ mod tests {
         let wm = FakeWm::default();
         let operation = uuid::Uuid::new_v4().to_string();
 
-        let first = env.copy_with(&template.id, &operation, false, &clipboard, &wm).unwrap();
+        let first = env
+            .copy_with(&template.id, &operation, false, &clipboard, &wm)
+            .unwrap();
         assert!(first.paste.counted);
         assert_eq!(first.paste.action, "copied");
         {
             let calls = clipboard.calls.lock().unwrap();
             assert_eq!(calls.len(), 1);
-            assert_eq!(format_names(&calls[0]), ["text/html", "text/plain", "UTF8_STRING"]);
+            assert_eq!(
+                format_names(&calls[0]),
+                ["text/html", "text/plain", "UTF8_STRING"]
+            );
             let html = String::from_utf8(calls[0][0].1.clone()).unwrap();
             assert!(html.contains("<h1>标题</h1>") && !html.contains("<script>"));
         }
         assert_eq!(env.usage(&template.id), 1);
 
         // 重复投递：不再写剪贴板，不再计数。
-        let again = env.copy_with(&template.id, &operation, false, &clipboard, &wm).unwrap();
+        let again = env
+            .copy_with(&template.id, &operation, false, &clipboard, &wm)
+            .unwrap();
         assert!(!again.paste.counted);
         assert_eq!(clipboard.calls.lock().unwrap().len(), 1);
         assert_eq!(env.usage(&template.id), 1);
@@ -328,7 +347,8 @@ mod tests {
         let env = env();
         let template = env.import("预算.xlsx", &xlsx_bytes(3));
         let clipboard = FakeFormats::default();
-        env.copy(&template.id, false, &clipboard, &FakeWm::default()).unwrap();
+        env.copy(&template.id, false, &clipboard, &FakeWm::default())
+            .unwrap();
         let calls = clipboard.calls.lock().unwrap();
         assert_eq!(
             format_names(&calls[0]),
@@ -341,14 +361,23 @@ mod tests {
         let env = env();
         let template = env.import("合同.pdf", b"%PDF-1.4");
         let clipboard = FakeFormats::default();
-        env.copy(&template.id, false, &clipboard, &FakeWm::default()).unwrap();
+        env.copy(&template.id, false, &clipboard, &FakeWm::default())
+            .unwrap();
         let calls = clipboard.calls.lock().unwrap();
         assert_eq!(
             format_names(&calls[0]),
-            ["text/uri-list", "x-special/gnome-copied-files", "text/plain", "UTF8_STRING"]
+            [
+                "text/uri-list",
+                "x-special/gnome-copied-files",
+                "text/plain",
+                "UTF8_STRING"
+            ]
         );
         let path = String::from_utf8(calls[0][2].1.clone()).unwrap();
-        assert!(path.starts_with(env.root.to_str().unwrap()) && path.ends_with(".pdf"), "{path}");
+        assert!(
+            path.starts_with(env.root.to_str().unwrap()) && path.ends_with(".pdf"),
+            "{path}"
+        );
         let gnome = String::from_utf8(calls[0][1].1.clone()).unwrap();
         assert!(gnome.starts_with("copy\nfile:///"));
     }
@@ -363,21 +392,44 @@ mod tests {
             fail: true,
             ..Default::default()
         };
-        assert_eq!(env.copy(&md.id, true, &failing, &wm).unwrap_err().code, "FORMAT_COPY_FAILED");
+        assert_eq!(
+            env.copy(&md.id, true, &failing, &wm).unwrap_err().code,
+            "FORMAT_COPY_FAILED"
+        );
         assert_eq!(env.usage(&md.id), 0);
         assert_eq!(wm.injected.load(Ordering::SeqCst), 0);
         // 损坏的 xlsx
         let broken = env.import("b.xlsx", b"not a zip");
         let ok = FakeFormats::default();
-        assert_eq!(env.copy(&broken.id, false, &ok, &wm).unwrap_err().code, "FORMAT_COPY_FAILED");
+        assert_eq!(
+            env.copy(&broken.id, false, &ok, &wm).unwrap_err().code,
+            "FORMAT_COPY_FAILED"
+        );
         // 超过 50,000 单元格
         let huge = env.import("c.xlsx", &xlsx_bytes(300));
         let mut book = umya_spreadsheet::new_file();
-        book.sheet_mut(0).unwrap().cell_mut((300, 200)).set_value("x");
+        book.sheet_mut(0)
+            .unwrap()
+            .cell_mut((300, 200))
+            .set_value("x");
         let mut buffer = std::io::Cursor::new(Vec::new());
         umya_spreadsheet::writer::xlsx::write_writer(&book, &mut buffer).unwrap();
-        fs::write(env.root.join(&env.service.repository.file_row(&huge.id).unwrap().unwrap().rel_path), buffer.into_inner()).unwrap();
-        assert_eq!(env.copy(&huge.id, false, &ok, &wm).unwrap_err().code, "FORMAT_COPY_TOO_LARGE");
+        fs::write(
+            env.root.join(
+                &env.service
+                    .repository
+                    .file_row(&huge.id)
+                    .unwrap()
+                    .unwrap()
+                    .rel_path,
+            ),
+            buffer.into_inner(),
+        )
+        .unwrap();
+        assert_eq!(
+            env.copy(&huge.id, false, &ok, &wm).unwrap_err().code,
+            "FORMAT_COPY_TOO_LARGE"
+        );
         assert_eq!(env.usage(&broken.id) + env.usage(&huge.id), 0);
         assert!(ok.calls.lock().unwrap().is_empty());
     }
@@ -391,34 +443,76 @@ mod tests {
 
         // 请求 + 设置开 → 注入
         let outcome = env.copy(&template.id, true, &clipboard, &wm).unwrap();
-        assert_eq!((outcome.paste.action.as_str(), outcome.paste.auto_paste_disabled), ("pasted", false));
+        assert_eq!(
+            (
+                outcome.paste.action.as_str(),
+                outcome.paste.auto_paste_disabled
+            ),
+            ("pasted", false)
+        );
         assert_eq!(wm.injected.load(Ordering::SeqCst), 1);
 
         // 未请求 → 仅复制
         let outcome = env.copy(&template.id, false, &clipboard, &wm).unwrap();
-        assert_eq!((outcome.paste.action.as_str(), outcome.paste.auto_paste_disabled), ("copied", false));
+        assert_eq!(
+            (
+                outcome.paste.action.as_str(),
+                outcome.paste.auto_paste_disabled
+            ),
+            ("copied", false)
+        );
         assert_eq!(wm.injected.load(Ordering::SeqCst), 1);
 
         // 请求 + 设置关 → 仅复制，并标记“设置中已关闭”
         env.set_auto_paste(false);
         let outcome = env.copy(&template.id, true, &clipboard, &wm).unwrap();
-        assert_eq!((outcome.paste.action.as_str(), outcome.paste.auto_paste_disabled), ("copied", true));
+        assert_eq!(
+            (
+                outcome.paste.action.as_str(),
+                outcome.paste.auto_paste_disabled
+            ),
+            ("copied", true)
+        );
         assert!(outcome.paste.counted);
-        assert_eq!(wm.injected.load(Ordering::SeqCst), 1, "autoPaste=false must not inject");
+        assert_eq!(
+            wm.injected.load(Ordering::SeqCst),
+            1,
+            "autoPaste=false must not inject"
+        );
     }
 
     #[test]
     fn missing_file_reports_template_file_missing_and_marks_the_row() {
         let env = env();
         let template = env.import("a.md", b"# a");
-        let rel = env.service.repository.file_row(&template.id).unwrap().unwrap().rel_path;
+        let rel = env
+            .service
+            .repository
+            .file_row(&template.id)
+            .unwrap()
+            .unwrap()
+            .rel_path;
         fs::remove_file(env.root.join(rel)).unwrap();
         let clipboard = FakeFormats::default();
-        let error = env.copy(&template.id, false, &clipboard, &FakeWm::default()).unwrap_err();
+        let error = env
+            .copy(&template.id, false, &clipboard, &FakeWm::default())
+            .unwrap_err();
         assert_eq!(error.code, "TEMPLATE_FILE_MISSING");
         assert!(clipboard.calls.lock().unwrap().is_empty());
-        assert!(env.service.repository.file_row(&template.id).unwrap().unwrap().missing);
-        assert_eq!(env.export(&template.id, &uuid::Uuid::new_v4().to_string()).unwrap_err().code, "TEMPLATE_FILE_MISSING");
+        assert!(
+            env.service
+                .repository
+                .file_row(&template.id)
+                .unwrap()
+                .unwrap()
+                .missing
+        );
+        assert_eq!(
+            env.export(&template.id, &uuid::Uuid::new_v4().to_string())
+                .unwrap_err()
+                .code,
+            "TEMPLATE_FILE_MISSING"
+        );
     }
 
     #[test]
@@ -426,10 +520,19 @@ mod tests {
         let env = env();
         let template = env.import("a.md", b"# a");
         let error = env
-            .copy_with(&template.id, "nope", false, &FakeFormats::default(), &FakeWm::default())
+            .copy_with(
+                &template.id,
+                "nope",
+                false,
+                &FakeFormats::default(),
+                &FakeWm::default(),
+            )
             .unwrap_err();
         assert_eq!(error.code, "VALIDATION_FAILED");
-        assert_eq!(env.export(&template.id, "nope").unwrap_err().code, "VALIDATION_FAILED");
+        assert_eq!(
+            env.export(&template.id, "nope").unwrap_err().code,
+            "VALIDATION_FAILED"
+        );
     }
 
     #[test]
@@ -442,7 +545,17 @@ mod tests {
         let date = chrono::Local::now().format("%Y-%m-%d");
         let expected = env.exports.join(format!("报销单_{date}.xlsx"));
         assert_eq!(PathBuf::from(&outcome.path), expected);
-        let source = fs::read(env.root.join(&env.service.repository.file_row(&template.id).unwrap().unwrap().rel_path)).unwrap();
+        let source = fs::read(
+            env.root.join(
+                &env.service
+                    .repository
+                    .file_row(&template.id)
+                    .unwrap()
+                    .unwrap()
+                    .rel_path,
+            ),
+        )
+        .unwrap();
         assert_eq!(fs::read(&expected).unwrap(), source);
         assert_eq!(env.usage(&template.id), 1);
 
@@ -451,8 +564,13 @@ mod tests {
         assert_eq!(fs::read_dir(&env.exports).unwrap().count(), 1);
 
         // 新操作：同名加后缀，原文件不被覆盖。
-        let second = env.export(&template.id, &uuid::Uuid::new_v4().to_string()).unwrap();
-        assert_eq!(PathBuf::from(&second.path), env.exports.join(format!("报销单_{date} (2).xlsx")));
+        let second = env
+            .export(&template.id, &uuid::Uuid::new_v4().to_string())
+            .unwrap();
+        assert_eq!(
+            PathBuf::from(&second.path),
+            env.exports.join(format!("报销单_{date} (2).xlsx"))
+        );
         assert_eq!(env.usage(&template.id), 2);
     }
 
@@ -462,10 +580,18 @@ mod tests {
         let template = env.import("a.md", b"# a");
         let (mut settings, revision) = env.service.repository.get_settings().unwrap();
         settings.export_dir = Some(env.exports.join("missing").to_string_lossy().into_owned());
-        env.service.repository.update_settings(&settings, revision).unwrap();
-        let error = env.export(&template.id, &uuid::Uuid::new_v4().to_string()).unwrap_err();
+        env.service
+            .repository
+            .update_settings(&settings, revision)
+            .unwrap();
+        let error = env
+            .export(&template.id, &uuid::Uuid::new_v4().to_string())
+            .unwrap_err();
         assert_eq!(error.code, "EXPORT_FILE_FAILED");
-        assert!(!env.exports.join("missing").exists(), "must not auto-create the directory");
+        assert!(
+            !env.exports.join("missing").exists(),
+            "must not auto-create the directory"
+        );
         assert_eq!(env.usage(&template.id), 0);
         assert_eq!(fs::read_dir(&env.exports).unwrap().count(), 0);
     }
@@ -489,7 +615,12 @@ mod tests {
             })
             .unwrap();
         let error = env
-            .copy(&snippet.id, false, &FakeFormats::default(), &FakeWm::default())
+            .copy(
+                &snippet.id,
+                false,
+                &FakeFormats::default(),
+                &FakeWm::default(),
+            )
             .unwrap_err();
         assert_eq!(error.code, "NOT_FOUND");
         assert_eq!(env.usage(&snippet.id), 0);

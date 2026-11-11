@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager};
 
 use crate::{
-    clipboard::TauriClipboardWriter,
+    clipboard::TauriTextClipboard,
     error::AppError,
     logging::DiagnosticLogger,
     model::{
@@ -247,7 +247,7 @@ pub fn copy_snippet(
     state: tauri::State<'_, AppState>,
     input: CopyInput,
 ) -> Result<CopyOutcome, AppError> {
-    let clipboard = TauriClipboardWriter::new(app);
+    let clipboard = TauriTextClipboard::new(app);
     audited(&state, "copy_snippet", |s| s.copy(input, &clipboard))
 }
 
@@ -402,7 +402,7 @@ pub fn execute_paste(
     app: tauri::AppHandle,
     input: PasteInput,
 ) -> Result<PasteOutcome, AppError> {
-    let clipboard = TauriClipboardWriter::new(app);
+    let clipboard = TauriTextClipboard::new(app);
     let wm = state.window_manager.clone();
     audited(&state, "execute_paste", |service| {
         service.paste(input, &clipboard, wm.as_ref())

@@ -15,9 +15,11 @@ use crate::error::AppError;
 
 pub fn convert(bytes: &[u8]) -> Result<FormatSet, AppError> {
     // 损坏或加密的文件可能让解析库返回错误，个别情况下会 panic；两者都按转换失败处理。
-    let book = std::panic::catch_unwind(|| umya_spreadsheet::reader::xlsx::read_reader(Cursor::new(bytes), true))
-        .map_err(|_| unreadable())?
-        .map_err(|_| unreadable())?;
+    let book = std::panic::catch_unwind(|| {
+        umya_spreadsheet::reader::xlsx::read_reader(Cursor::new(bytes), true)
+    })
+    .map_err(|_| unreadable())?
+    .map_err(|_| unreadable())?;
     let sheet = book.active_sheet();
     let (cols, rows) = sheet.highest_column_and_row();
     if u64::from(cols) * u64::from(rows) > MAX_XLSX_CELLS {
@@ -156,10 +158,7 @@ impl Grid {
                     continue;
                 };
                 let style = resolve_style(cell.style(), theme);
-                let is_date = style
-                    .number_format
-                    .as_deref()
-                    .is_some_and(is_date_format);
+                let is_date = style.number_format.as_deref().is_some_and(is_date_format);
                 let style_id = *style_ids.entry(style.clone()).or_insert_with(|| {
                     styles.push(style);
                     styles.len() - 1
@@ -256,7 +255,9 @@ impl Grid {
         for (row_index, row) in self.cells.iter().enumerate() {
             let r = row_index as u32 + 1;
             match self.row_heights[row_index] {
-                Some(height) => out.push_str(&format!("<Row ss:AutoFitHeight=\"0\" ss:Height=\"{height:.2}\">")),
+                Some(height) => out.push_str(&format!(
+                    "<Row ss:AutoFitHeight=\"0\" ss:Height=\"{height:.2}\">"
+                )),
                 None => out.push_str("<Row>"),
             }
             let mut previous_end = 0u32; // 上一个已输出单元格占用到的列号
@@ -303,7 +304,10 @@ impl Grid {
     fn to_html(&self) -> String {
         let mut out = String::from("<meta charset=\"utf-8\"><!--StartFragment--><table style=\"border-collapse:collapse\"><colgroup>");
         for width in &self.col_widths {
-            out.push_str(&format!("<col width=\"{}\">", chars_to_px(*width).round() as u32));
+            out.push_str(&format!(
+                "<col width=\"{}\">",
+                chars_to_px(*width).round() as u32
+            ));
         }
         out.push_str("</colgroup>");
         for (row_index, row) in self.cells.iter().enumerate() {
@@ -328,7 +332,9 @@ impl Grid {
                 if !css.is_empty() {
                     attrs.push_str(&format!(" style=\"{}\"", html_attr_escape(&css)));
                 }
-                let text = html_escape(&cell.display).replace("\r\n", "<br>").replace(['\n', '\r'], "<br>");
+                let text = html_escape(&cell.display)
+                    .replace("\r\n", "<br>")
+                    .replace(['\n', '\r'], "<br>");
                 out.push_str(&format!("<td{attrs}>{text}</td>"));
             }
             out.push_str("</tr>");
@@ -344,7 +350,10 @@ impl Grid {
         for row in &self.cells {
             let fields: Vec<String> = row
                 .iter()
-                .map(|cell| cell.as_ref().map_or(String::new(), |c| tsv_field(&c.display)))
+                .map(|cell| {
+                    cell.as_ref()
+                        .map_or(String::new(), |c| tsv_field(&c.display))
+                })
                 .collect();
             out.push_str(&fields.join("\t"));
             out.push_str("\r\n");
@@ -516,10 +525,16 @@ fn style_xml(id: usize, style: &Style) -> String {
     {
         out.push_str("<Font");
         if !style.font_name.is_empty() {
-            out.push_str(&format!(" ss:FontName=\"{}\"", xml_escape(&style.font_name)));
+            out.push_str(&format!(
+                " ss:FontName=\"{}\"",
+                xml_escape(&style.font_name)
+            ));
         }
         if style.font_size > 0 {
-            out.push_str(&format!(" ss:Size=\"{}\"", f64::from(style.font_size) / 100.0));
+            out.push_str(&format!(
+                " ss:Size=\"{}\"",
+                f64::from(style.font_size) / 100.0
+            ));
         }
         if let Some(color) = &style.font_color {
             out.push_str(&format!(" ss:Color=\"#{color}\""));
@@ -539,10 +554,15 @@ fn style_xml(id: usize, style: &Style) -> String {
         out.push_str("/>");
     }
     if let Some(fill) = &style.fill {
-        out.push_str(&format!("<Interior ss:Color=\"#{fill}\" ss:Pattern=\"Solid\"/>"));
+        out.push_str(&format!(
+            "<Interior ss:Color=\"#{fill}\" ss:Pattern=\"Solid\"/>"
+        ));
     }
     if let Some(format) = &style.number_format {
-        out.push_str(&format!("<NumberFormat ss:Format=\"{}\"/>", xml_escape(format)));
+        out.push_str(&format!(
+            "<NumberFormat ss:Format=\"{}\"/>",
+            xml_escape(format)
+        ));
     }
     out.push_str("</Style>\n");
     out
@@ -557,7 +577,10 @@ fn css_for(style: &Style) -> String {
         ));
     }
     if style.font_size > 0 {
-        parts.push(format!("font-size:{}pt", f64::from(style.font_size) / 100.0));
+        parts.push(format!(
+            "font-size:{}pt",
+            f64::from(style.font_size) / 100.0
+        ));
     }
     if style.bold {
         parts.push("font-weight:bold".into());
@@ -605,7 +628,10 @@ fn css_for(style: &Style) -> String {
         }
         .into(),
     );
-    for (side, line) in ["left", "right", "top", "bottom"].iter().zip(&style.borders) {
+    for (side, line) in ["left", "right", "top", "bottom"]
+        .iter()
+        .zip(&style.borders)
+    {
         if let Some(line) = line {
             parts.push(format!(
                 "border-{side}:{}px {} #{}",

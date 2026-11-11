@@ -63,7 +63,8 @@ pub fn validate_export_dir(value: &str) -> Result<String, AppError> {
     if !meta.is_dir() {
         return Err(invalid("导出目录不是文件夹。"));
     }
-    let c_path = CString::new(path.as_os_str().as_bytes()).map_err(|_| invalid("导出目录不合法。"))?;
+    let c_path =
+        CString::new(path.as_os_str().as_bytes()).map_err(|_| invalid("导出目录不合法。"))?;
     // SAFETY: c_path 是以 NUL 结尾、在调用期间存活的 CString。
     let writable = unsafe { libc::access(c_path.as_ptr(), libc::W_OK | libc::X_OK) } == 0;
     if !writable {
@@ -77,7 +78,9 @@ pub fn resolve_export_dir(configured: Option<&str>) -> Result<PathBuf, AppError>
     if let Some(configured) = configured.filter(|value| !value.is_empty()) {
         let path = PathBuf::from(configured);
         if !path.is_absolute() || !path.is_dir() {
-            return Err(export_failed("导出目录不存在。请在设置中重新选择导出目录。"));
+            return Err(export_failed(
+                "导出目录不存在。请在设置中重新选择导出目录。",
+            ));
         }
         return Ok(path);
     }
@@ -164,10 +167,15 @@ pub fn export_copy(
     date: &str,
 ) -> Result<PathBuf, AppError> {
     if !dir.is_dir() {
-        return Err(export_failed("导出目录不存在。请在设置中重新选择导出目录。"));
+        return Err(export_failed(
+            "导出目录不存在。请在设置中重新选择导出目录。",
+        ));
     }
     let stem = format!("{}_{date}", sanitize_stem(title));
-    let temp_path = dir.join(format!(".searchis-export-{}.tmp", uuid::Uuid::new_v4().simple()));
+    let temp_path = dir.join(format!(
+        ".searchis-export-{}.tmp",
+        uuid::Uuid::new_v4().simple()
+    ));
     let mut temp = TempFile {
         path: temp_path.clone(),
         armed: true,
@@ -255,8 +263,14 @@ mod tests {
         let src = source(work.path(), b"new");
         let path = export_copy(&src, out.path(), "t", "md", "2026-10-16").unwrap();
         assert_eq!(path.file_name().unwrap(), "t_2026-10-16 (3).md");
-        assert_eq!(fs::read(out.path().join("t_2026-10-16.md")).unwrap(), b"mine");
-        assert_eq!(fs::read(out.path().join("t_2026-10-16 (2).md")).unwrap(), b"mine2");
+        assert_eq!(
+            fs::read(out.path().join("t_2026-10-16.md")).unwrap(),
+            b"mine"
+        );
+        assert_eq!(
+            fs::read(out.path().join("t_2026-10-16 (2).md")).unwrap(),
+            b"mine2"
+        );
         assert_eq!(fs::read(&path).unwrap(), b"new");
         assert_eq!(names(out.path()).len(), 3, "no temp residue");
     }
@@ -293,7 +307,10 @@ mod tests {
         let (a, b) = (dir.path().join("a"), dir.path().join("b"));
         fs::write(&a, "a").unwrap();
         fs::write(&b, "b").unwrap();
-        assert_eq!(link_no_replace(&a, &b).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(
+            link_no_replace(&a, &b).unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
         let c = dir.path().join("c");
         link_no_replace(&a, &c).unwrap();
         assert!(!a.exists());
@@ -313,8 +330,14 @@ mod tests {
     #[test]
     fn missing_source_leaves_no_residue() {
         let out = tempfile::tempdir().unwrap();
-        let error =
-            export_copy(&out.path().join("gone.md"), out.path(), "t", "md", "2026-10-16").unwrap_err();
+        let error = export_copy(
+            &out.path().join("gone.md"),
+            out.path(),
+            "t",
+            "md",
+            "2026-10-16",
+        )
+        .unwrap_err();
         assert_eq!(error.code, "EXPORT_FILE_FAILED");
         assert!(names(out.path()).is_empty());
     }
@@ -338,7 +361,10 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let cfg = home.path().join(".config");
         fs::create_dir_all(&cfg).unwrap();
-        assert_eq!(default_export_dir(Some(home.path()), None), Some(home.path().to_path_buf()));
+        assert_eq!(
+            default_export_dir(Some(home.path()), None),
+            Some(home.path().to_path_buf())
+        );
         fs::create_dir(home.path().join("Downloads")).unwrap();
         assert_eq!(
             default_export_dir(Some(home.path()), None),
@@ -350,9 +376,16 @@ mod tests {
             "# c\nXDG_DESKTOP_DIR=\"$HOME/Desktop\"\nXDG_DOWNLOAD_DIR=\"$HOME/下载\"\n",
         )
         .unwrap();
-        assert_eq!(default_export_dir(Some(home.path()), None), Some(home.path().join("下载")));
+        assert_eq!(
+            default_export_dir(Some(home.path()), None),
+            Some(home.path().join("下载"))
+        );
         // 配置指向不存在的目录时回退
-        fs::write(cfg.join("user-dirs.dirs"), "XDG_DOWNLOAD_DIR=\"$HOME/missing\"\n").unwrap();
+        fs::write(
+            cfg.join("user-dirs.dirs"),
+            "XDG_DOWNLOAD_DIR=\"$HOME/missing\"\n",
+        )
+        .unwrap();
         assert_eq!(
             default_export_dir(Some(home.path()), Some(&cfg)),
             Some(home.path().join("Downloads"))
@@ -365,7 +398,9 @@ mod tests {
         let base = tempfile::tempdir().unwrap();
         let missing = base.path().join("x");
         assert_eq!(
-            resolve_export_dir(Some(missing.to_str().unwrap())).unwrap_err().code,
+            resolve_export_dir(Some(missing.to_str().unwrap()))
+                .unwrap_err()
+                .code,
             "EXPORT_FILE_FAILED"
         );
         assert!(!missing.exists());

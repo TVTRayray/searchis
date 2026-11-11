@@ -1,21 +1,16 @@
-use crate::error::AppError;
+use searchis_core::{error::AppError, ports::TextClipboard};
 
-/// 系统剪贴板写入口。生产实现使用 Tauri 剪贴板插件；测试注入替身。
-pub trait ClipboardWriter: Send + Sync {
-    fn write_text(&self, text: String) -> Result<(), AppError>;
-}
-
-pub struct TauriClipboardWriter {
+pub struct TauriTextClipboard {
     app: tauri::AppHandle,
 }
 
-impl TauriClipboardWriter {
+impl TauriTextClipboard {
     pub fn new(app: tauri::AppHandle) -> Self {
         Self { app }
     }
 }
 
-impl ClipboardWriter for TauriClipboardWriter {
+impl TextClipboard for TauriTextClipboard {
     fn write_text(&self, text: String) -> Result<(), AppError> {
         use tauri_plugin_clipboard_manager::ClipboardExt;
         self.app.clipboard().write_text(text).map_err(|_| {

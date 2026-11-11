@@ -53,7 +53,8 @@ fn sanitize<'a>(event: Event<'a>) -> Event<'a> {
 
 /// Markdown 源码 → HTML 片段。
 pub fn to_html(source: &str) -> String {
-    let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    let options =
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
     let parser = Parser::new_ext(source, options).map(sanitize);
     let mut out = String::with_capacity(source.len() * 2);
     html::push_html(&mut out, parser);
@@ -92,7 +93,9 @@ mod tests {
     #[test]
     fn renders_gfm_tables_tasklists_and_strikethrough() {
         let html = to_html("|a|b|\n|-|-|\n|1|2|\n\n- [x] done\n- [ ] todo\n\n~~gone~~\n");
-        assert!(html.contains("<table>") && html.contains("<th>a</th>") && html.contains("<td>2</td>"));
+        assert!(
+            html.contains("<table>") && html.contains("<th>a</th>") && html.contains("<td>2</td>")
+        );
         assert!(html.contains("<input disabled=\"\" type=\"checkbox\" checked=\"\"/>"));
         assert!(html.contains("<del>gone</del>"));
     }
@@ -133,7 +136,10 @@ mod tests {
     #[test]
     fn invalid_utf8_is_lossy_and_noted() {
         let set = convert(&[b'a', 0xFF, b'b']);
-        assert_eq!(String::from_utf8(set.formats[1].1.clone()).unwrap(), "a\u{FFFD}b");
+        assert_eq!(
+            String::from_utf8(set.formats[1].1.clone()).unwrap(),
+            "a\u{FFFD}b"
+        );
         assert_eq!(set.notes.len(), 1);
     }
 
@@ -150,7 +156,10 @@ mod tests {
             })
             .collect();
         times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        eprintln!("NFR-PERF-06 md 1 MB: p95={:.1} ms max={:.1} ms", times[94], times[99]);
+        eprintln!(
+            "NFR-PERF-06 md 1 MB: p95={:.1} ms max={:.1} ms",
+            times[94], times[99]
+        );
         assert!(times[94] < 1000.0);
     }
 }

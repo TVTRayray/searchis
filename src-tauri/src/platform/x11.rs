@@ -1,21 +1,7 @@
 /// X11 窗口操作：通过 xdotool CLI 执行。
 /// 所有操作封装在 trait 中以便测试替身注入。
-use crate::error::AppError;
-
-/// 不透明的 X11 窗口句柄。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct WindowHandle(pub u64);
-
-pub trait WindowManager: Send + Sync {
-    /// 获取当前 X11 输入焦点窗口。
-    fn get_active_window(&self) -> Result<Option<WindowHandle>, AppError>;
-    /// 激活（raise + focus）指定窗口。
-    fn activate_window(&self, handle: WindowHandle) -> Result<(), AppError>;
-    /// 向指定窗口发送一次固定的 Ctrl+V 键盘事件序列。
-    fn inject_ctrl_v(&self, handle: WindowHandle) -> Result<(), AppError>;
-    /// 检测键盘注入能力是否可用（xdotool 是否存在且 XTest 可用）。
-    fn injection_available(&self) -> bool;
-}
+use searchis_core::error::AppError;
+pub use searchis_core::ports::{WindowHandle, WindowManager};
 
 /// xdotool 实现：通过 std::process::Command 调用 xdotool。
 pub struct XdotoolManager {

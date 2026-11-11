@@ -1,5 +1,5 @@
 /// KGlobalAccel D-Bus 集成：通过 gdbus CLI 与 KDE 全局快捷键管理器交互。
-use crate::error::AppError;
+use searchis_core::error::AppError;
 
 const KGA_SERVICE: &str = "org.kde.globalaccel";
 const KGA_OBJECT: &str = "/kglobalaccel";

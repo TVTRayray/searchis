@@ -1,4 +1,4 @@
-use crate::error::AppError;
+use searchis_core::error::AppError;
 use tauri::menu::{Menu, MenuItem, Submenu};
 
 /// 构建 FR-KDE-01 定义的五组菜单（用于 Tauri 原生应用菜单 / KDE Global Menu）。
@@ -108,18 +108,18 @@ impl AppMenuRegistrar {
 pub fn build_menu_model(
     current_snippet: Option<&str>,
     current_view: &str,
-) -> crate::model::MenuModel {
+) -> searchis_core::model::MenuModel {
     let has_snippet = current_snippet.is_some();
 
-    crate::model::MenuModel {
+    searchis_core::model::MenuModel {
         version: 1,
         groups: vec![
             // 1. Searchis 主菜单
-            crate::model::MenuGroup {
+            searchis_core::model::MenuGroup {
                 id: "searchis".into(),
                 label: "Searchis".into(),
                 items: vec![
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "show-picker".into(),
                         label: "显示检索窗口".into(),
                         command_id: "open_search_window".into(),
@@ -127,7 +127,7 @@ pub fn build_menu_model(
                         checked: false,
                         shortcut: Some("Alt+O".into()),
                     },
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "show-manager".into(),
                         label: "显示管理窗口".into(),
                         command_id: "open_manager_window".into(),
@@ -135,7 +135,7 @@ pub fn build_menu_model(
                         checked: false,
                         shortcut: None,
                     },
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "settings".into(),
                         label: "设置".into(),
                         command_id: "open_settings".into(),
@@ -143,7 +143,7 @@ pub fn build_menu_model(
                         checked: false,
                         shortcut: None,
                     },
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "quit".into(),
                         label: "退出".into(),
                         command_id: "app_quit".into(),
@@ -154,11 +154,11 @@ pub fn build_menu_model(
                 ],
             },
             // 2. 文件
-            crate::model::MenuGroup {
+            searchis_core::model::MenuGroup {
                 id: "file".into(),
                 label: "文件".into(),
                 items: vec![
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "new-snippet".into(),
                         label: "新建片段".into(),
                         command_id: "snippet_create".into(),
@@ -166,7 +166,7 @@ pub fn build_menu_model(
                         checked: false,
                         shortcut: None,
                     },
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "import".into(),
                         label: "导入".into(),
                         command_id: "import_validate".into(),
@@ -174,7 +174,7 @@ pub fn build_menu_model(
                         checked: false,
                         shortcut: None,
                     },
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "export".into(),
                         label: "导出".into(),
                         command_id: "export_preview".into(),
@@ -185,11 +185,11 @@ pub fn build_menu_model(
                 ],
             },
             // 3. 编辑
-            crate::model::MenuGroup {
+            searchis_core::model::MenuGroup {
                 id: "edit".into(),
                 label: "编辑".into(),
                 items: vec![
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "edit-current".into(),
                         label: "编辑当前片段".into(),
                         command_id: "snippet_edit".into(),
@@ -197,7 +197,7 @@ pub fn build_menu_model(
                         checked: false,
                         shortcut: None,
                     },
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "copy-current".into(),
                         label: "复制当前片段".into(),
                         command_id: "copy_current".into(),
@@ -208,11 +208,11 @@ pub fn build_menu_model(
                 ],
             },
             // 4. 视图
-            crate::model::MenuGroup {
+            searchis_core::model::MenuGroup {
                 id: "view".into(),
                 label: "视图".into(),
                 items: vec![
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "view-picker".into(),
                         label: "检索窗口".into(),
                         command_id: "open_search_window".into(),
@@ -220,7 +220,7 @@ pub fn build_menu_model(
                         checked: current_view == "picker",
                         shortcut: None,
                     },
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "view-manager".into(),
                         label: "管理窗口".into(),
                         command_id: "open_manager_window".into(),
@@ -228,7 +228,7 @@ pub fn build_menu_model(
                         checked: current_view == "manager",
                         shortcut: None,
                     },
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "view-trash".into(),
                         label: "回收站".into(),
                         command_id: "show_trash".into(),
@@ -239,11 +239,11 @@ pub fn build_menu_model(
                 ],
             },
             // 5. 帮助
-            crate::model::MenuGroup {
+            searchis_core::model::MenuGroup {
                 id: "help".into(),
                 label: "帮助".into(),
                 items: vec![
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "shortcuts".into(),
                         label: "快捷键".into(),
                         command_id: "show_shortcuts".into(),
@@ -251,7 +251,7 @@ pub fn build_menu_model(
                         checked: false,
                         shortcut: None,
                     },
-                    crate::model::MenuItem {
+                    searchis_core::model::MenuItem {
                         id: "about".into(),
                         label: "关于".into(),
                         command_id: "show_about".into(),

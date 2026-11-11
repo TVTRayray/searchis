@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/searchis-core", "crates/searchis-platform", "crates/searchis-app"]
+# src-tauri 保留独立 Cargo.lock，避免 Tauri 依赖污染 workspace 锁文件；以路径依赖引用 core。
+exclude = ["src-tauri", "spike"]
+
+[workspace.package]
+edition = "2021"
+
+[workspace.dependencies]
+searchis-core = { path = "crates/searchis-core" }
+# gpui 与 gpui-kit 必须锁定确切版本；升级单独成 slice。
+gpui-kit = { version = "=0.9.1", features = ["tree-sitter-bash", "tree-sitter-sql", "tree-sitter-yaml", "tree-sitter-toml"] }

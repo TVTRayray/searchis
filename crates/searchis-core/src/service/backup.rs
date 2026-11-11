@@ -25,9 +25,7 @@ use crate::{
         MAX_ZIP_BYTES,
     },
     error::AppError,
-    model::{
-        BackupProgress, ExportOutcome, ExportPreview, Group, ImportOutcome, ImportValidation,
-    },
+    model::{BackupProgress, ExportOutcome, ExportPreview, Group, ImportOutcome, ImportValidation},
     storage::{ExistingSnippet, ImportPlan, PlanFile, PlanGroup, PlanSnippet},
     templates::{
         export::rename_no_replace,
@@ -68,7 +66,10 @@ struct ImportingGuard<'a>(&'a AtomicBool);
 impl<'a> ImportingGuard<'a> {
     fn enter(flag: &'a AtomicBool) -> Result<Self, AppError> {
         if flag.swap(true, Ordering::SeqCst) {
-            return Err(AppError::new("IMPORT_FAILED", "已有备份导入或重置正在进行。"));
+            return Err(AppError::new(
+                "IMPORT_FAILED",
+                "已有备份导入或重置正在进行。",
+            ));
         }
         Ok(Self(flag))
     }
@@ -102,9 +103,13 @@ struct ExportData {
 
 impl SnippetService {
     pub(super) fn recover_backup_leftovers(&self) {
-        let Some(fs) = self.templates.as_ref() else { return };
+        let Some(fs) = self.templates.as_ref() else {
+            return;
+        };
         let Some(base) = fs.root.parent() else { return };
-        let Ok(entries) = fs::read_dir(base) else { return };
+        let Ok(entries) = fs::read_dir(base) else {
+            return;
+        };
         for entry in entries.flatten() {
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
@@ -119,7 +124,11 @@ impl SnippetService {
 
     /// 重置过程中崩溃的遗留：数据库里还有文件模板，说明事务没有提交，把旧目录改回去。
     fn recover_reset_dir(&self, root: &Path, leftover: &Path) {
-        let uncommitted = self.repository.file_row_count().map(|n| n > 0).unwrap_or(false);
+        let uncommitted = self
+            .repository
+            .file_row_count()
+            .map(|n| n > 0)
+            .unwrap_or(false);
         if uncommitted && !contains_regular_file(root) {
             if fs::remove_dir_all(root).is_ok() {
                 let _ = fs::rename(leftover, root);
@@ -216,7 +225,9 @@ impl SnippetService {
         let mut inputs: Vec<ExportFileInput> = Vec::new();
         if let Some(fs) = fs {
             for snippet in data.snippets.iter().filter(|s| s.kind == "file") {
-                let Some(row) = data.rows.get(&snippet.id) else { continue };
+                let Some(row) = data.rows.get(&snippet.id) else {
+                    continue;
+                };
                 if row.missing {
                     continue;
                 }
@@ -313,7 +324,10 @@ impl SnippetService {
                 .and_then(Value::as_array)
                 .map_or(0, |a| a.len() as i64),
             settings_present: value.get("settings").is_some(),
-            schema_version: value.get("schemaVersion").and_then(Value::as_i64).unwrap_or(0),
+            schema_version: value
+                .get("schemaVersion")
+                .and_then(Value::as_i64)
+                .unwrap_or(0),
             errors: Vec::new(),
             import_token: token.clone(),
             backup_version: 0,
@@ -359,13 +373,14 @@ impl SnippetService {
             let dir = base.join(format!("{STAGING_PREFIX}{token}"));
             fsops::ensure_dir(&dir)?;
             staging = Some(dir.clone());
-            let extracted = backup::extract_files(source, index, &parsed, &dir, &mut |done, total| {
-                progress(BackupProgress {
-                    phase: "extract",
-                    done,
-                    total,
-                })
-            });
+            let extracted =
+                backup::extract_files(source, index, &parsed, &dir, &mut |done, total| {
+                    progress(BackupProgress {
+                        phase: "extract",
+                        done,
+                        total,
+                    })
+                });
             match extracted {
                 Ok(map) => files = map,
                 Err(error) => {
@@ -455,7 +470,14 @@ impl SnippetService {
         let groups = self.repository.group_list()?;
         let existing = self.repository.import_snapshot()?;
         let root = fs.map(|fs| fs.root.as_path());
-        let built = build_plan(&staged.backup, &staged.files, &groups, &existing, overwrite, root)?;
+        let built = build_plan(
+            &staged.backup,
+            &staged.files,
+            &groups,
+            &existing,
+            overwrite,
+            root,
+        )?;
         let mut ops = FileOps::default();
         let stage = self.take_fail_stage();
         let applied = self.repository.apply_import(&built.plan, || {
@@ -512,7 +534,7 @@ impl SnippetService {
 
     pub fn templates_dir_open(&self) -> Result<(), AppError> {
         let fs = self.tfs()?;
-        crate::platform::files::xdg_open(&fs.root)
+        self.opener()?.open(&fs.root)
     }
 
     // ------------------------------------------------------------ 重置
@@ -542,7 +564,9 @@ impl SnippetService {
         };
         if let Err(error) = fsops::init_dirs(&fs.root, &[]) {
             if !restore(fs) {
-                return Err(fs_error("重置失败，且模板目录未能还原。重启应用将自动恢复。"));
+                return Err(fs_error(
+                    "重置失败，且模板目录未能还原。重启应用将自动恢复。",
+                ));
             }
             return Err(error);
         }
@@ -557,7 +581,9 @@ impl SnippetService {
             }
             Err(error) => {
                 if !restore(fs) {
-                    return Err(fs_error("重置失败，且模板目录未能还原。重启应用将自动恢复。"));
+                    return Err(fs_error(
+                        "重置失败，且模板目录未能还原。重启应用将自动恢复。",
+                    ));
                 }
                 fs.ready.store(false, Ordering::SeqCst);
                 Err(error)
@@ -589,7 +615,9 @@ fn remove_staging(staging: &Option<PathBuf>) {
 }
 
 fn contains_regular_file(dir: &Path) -> bool {
-    let Ok(entries) = fs::read_dir(dir) else { return false };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return false;
+    };
     entries.flatten().any(|entry| {
         let path = entry.path();
         match entry.file_type() {
@@ -633,8 +661,10 @@ struct Analysis {
 
 fn analyze(parsed: &ParsedBackup, existing: &[ExistingSnippet]) -> Analysis {
     let by_id: HashSet<&str> = existing.iter().map(|e| e.id.as_str()).collect();
-    let by_key: HashMap<&str, &ExistingSnippet> =
-        existing.iter().map(|e| (e.normalized_key.as_str(), e)).collect();
+    let by_key: HashMap<&str, &ExistingSnippet> = existing
+        .iter()
+        .map(|e| (e.normalized_key.as_str(), e))
+        .collect();
     let mut analysis = Analysis {
         new_count: 0,
         update_count: 0,
@@ -691,16 +721,16 @@ fn build_plan(
     }
     let mut known: HashMap<String, Node> = groups
         .iter()
-        .map(|g| {
-            (
-                g.id.clone(),
-                Node { depth: g.depth },
-            )
-        })
+        .map(|g| (g.id.clone(), Node { depth: g.depth }))
         .collect();
     let mut siblings: HashSet<(String, String)> = groups
         .iter()
-        .map(|g| (g.parent_id.clone().unwrap_or_default(), g.name.to_lowercase()))
+        .map(|g| {
+            (
+                g.parent_id.clone().unwrap_or_default(),
+                g.name.to_lowercase(),
+            )
+        })
         .collect();
     let mut all_groups: Vec<Group> = groups.to_vec();
     let mut pending: Vec<&backup::BackupGroup> = backup
@@ -732,10 +762,7 @@ fn build_plan(
                 n += 1;
             }
             siblings.insert((parent_key, name.to_lowercase()));
-            known.insert(
-                group.id.clone(),
-                Node { depth },
-            );
+            known.insert(group.id.clone(), Node { depth });
             all_groups.push(Group {
                 id: group.id.clone(),
                 name: name.clone(),
@@ -772,8 +799,10 @@ fn build_plan(
     // ---- Key 冲突
     let existing_by_id: HashMap<&str, &ExistingSnippet> =
         existing.iter().map(|e| (e.id.as_str(), e)).collect();
-    let existing_by_key: HashMap<&str, &ExistingSnippet> =
-        existing.iter().map(|e| (e.normalized_key.as_str(), e)).collect();
+    let existing_by_key: HashMap<&str, &ExistingSnippet> = existing
+        .iter()
+        .map(|e| (e.normalized_key.as_str(), e))
+        .collect();
     let mut deleting: Vec<&ExistingSnippet> = Vec::new();
     for snippet in &backup.snippets {
         if let Some(found) = existing_by_key.get(snippet.key.as_str()) {
@@ -785,7 +814,10 @@ fn build_plan(
     if !deleting.is_empty() && !overwrite {
         return Err(AppError::new(
             "IMPORT_CONFLICT",
-            format!("有 {} 条 Key 与现有条目冲突。请选择覆盖或取消导入。", deleting.len()),
+            format!(
+                "有 {} 条 Key 与现有条目冲突。请选择覆盖或取消导入。",
+                deleting.len()
+            ),
         ));
     }
     plan.delete_ids = deleting.iter().map(|d| d.id.clone()).collect();
@@ -795,7 +827,10 @@ fn build_plan(
     let mut replaced_rels: HashSet<String> = HashSet::new();
     for e in existing {
         let replaced = deleting_ids.contains(e.id.as_str())
-            || backup.snippets.iter().any(|s| s.id == e.id && s.file.as_ref().is_some_and(|f| !f.missing));
+            || backup
+                .snippets
+                .iter()
+                .any(|s| s.id == e.id && s.file.as_ref().is_some_and(|f| !f.missing));
         if replaced {
             if let Some(rel) = &e.rel_path {
                 replaced_rels.insert(rel.clone());
@@ -849,7 +884,9 @@ fn build_plan(
             let occupied = |name: &str| {
                 let rel = join_rel(&dir, name);
                 db_paths.contains(&rel)
-                    || placements.iter().any(|(_, placed): &(PathBuf, String)| *placed == rel)
+                    || placements
+                        .iter()
+                        .any(|(_, placed): &(PathBuf, String)| *placed == rel)
                     || plan_paths_contains(&plan, &rel)
                     || (!replaced_rels.contains(&rel)
                         && root.is_some_and(|root| root.join(&rel).symlink_metadata().is_ok()))
@@ -916,7 +953,9 @@ fn plan_paths_contains(plan: &ImportPlan, rel: &str) -> bool {
 }
 
 fn set_mtime(path: &Path, rfc3339: &str) {
-    let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(rfc3339) else { return };
+    let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(rfc3339) else {
+        return;
+    };
     let time: std::time::SystemTime = parsed.with_timezone(&chrono::Utc).into();
     if let Ok(file) = fs::OpenOptions::new().write(true).open(path) {
         let _ = file.set_modified(time);
@@ -1002,7 +1041,14 @@ impl FileOps {
 
 fn example_snippets() -> Vec<BackupSnippet> {
     let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-    let make = |id: &str, key: &str, title: &str, content: &str, aliases: &[&str], tags: &[&str], pinned: bool, sensitive: bool| BackupSnippet {
+    let make = |id: &str,
+                key: &str,
+                title: &str,
+                content: &str,
+                aliases: &[&str],
+                tags: &[&str],
+                pinned: bool,
+                sensitive: bool| BackupSnippet {
         id: id.into(),
         key: key.into(),
         title: title.into(),
@@ -1032,8 +1078,26 @@ fn example_snippets() -> Vec<BackupSnippet> {
             true,
             false,
         ),
-        make("ex-2", "email-work", "工作邮箱", "example@work.com", &["工作邮箱"], &["工作"], false, true),
-        make("ex-3", "addr-home", "家庭地址", "XX市XX区XX街道", &[], &["地址", "生活"], false, true),
+        make(
+            "ex-2",
+            "email-work",
+            "工作邮箱",
+            "example@work.com",
+            &["工作邮箱"],
+            &["工作"],
+            false,
+            true,
+        ),
+        make(
+            "ex-3",
+            "addr-home",
+            "家庭地址",
+            "XX市XX区XX街道",
+            &[],
+            &["地址", "生活"],
+            false,
+            true,
+        ),
     ]
 }
 
@@ -1075,7 +1139,13 @@ mod tests {
                 .unwrap()
         }
 
-        fn text(&self, key: &str, content: &str, group: Option<&str>, language: &str) -> crate::model::Snippet {
+        fn text(
+            &self,
+            key: &str,
+            content: &str,
+            group: Option<&str>,
+            language: &str,
+        ) -> crate::model::Snippet {
             self.service
                 .create(CreateSnippetInput {
                     key: key.into(),
@@ -1092,7 +1162,14 @@ mod tests {
                 .unwrap()
         }
 
-        fn file(&self, kind: &str, title: &str, key: &str, group: Option<&str>, body: &[u8]) -> crate::model::Snippet {
+        fn file(
+            &self,
+            kind: &str,
+            title: &str,
+            key: &str,
+            group: Option<&str>,
+            body: &[u8],
+        ) -> crate::model::Snippet {
             let snippet = self
                 .service
                 .template_create_blank(TemplateCreateBlankInput {
@@ -1103,14 +1180,21 @@ mod tests {
                     request_id: uuid::Uuid::new_v4().to_string(),
                 })
                 .unwrap();
-            let row = self.service.repository.file_row(&snippet.id).unwrap().unwrap();
+            let row = self
+                .service
+                .repository
+                .file_row(&snippet.id)
+                .unwrap()
+                .unwrap();
             fs::write(self.root.join(&row.rel_path), body).unwrap();
             snippet
         }
 
         fn export(&self, name: &str) -> PathBuf {
             let target = self.dir.path().join(name);
-            self.service.export_confirm(target.to_str().unwrap()).unwrap();
+            self.service
+                .export_confirm(target.to_str().unwrap())
+                .unwrap();
             target
         }
 
@@ -1158,7 +1242,10 @@ mod tests {
                     s.pinned,
                 ));
                 if let Some(f) = file {
-                    lines.push(format!("F|{}|{}|{}|{}", f.id, f.rel_path, f.sha256, f.missing));
+                    lines.push(format!(
+                        "F|{}|{}|{}|{}",
+                        f.id, f.rel_path, f.sha256, f.missing
+                    ));
                 }
             }
             lines.sort();
@@ -1170,7 +1257,12 @@ mod tests {
                 .unwrap()
                 .flatten()
                 .filter_map(|e| e.file_name().into_string().ok())
-                .filter(|n| n.starts_with(STAGING_PREFIX) || n.starts_with(RESET_PREFIX) || n.ends_with(".part") || n.starts_with('.'))
+                .filter(|n| {
+                    n.starts_with(STAGING_PREFIX)
+                        || n.starts_with(RESET_PREFIX)
+                        || n.ends_with(".part")
+                        || n.starts_with('.')
+                })
                 .collect()
         }
     }
@@ -1212,15 +1304,37 @@ mod tests {
         let db = env.group("数据库", Some(&ops.id));
         env.text("slow-query", "select 1;", Some(&db.id), "sql");
         env.text("loose", "no group", None, "plain");
-        let md = env.file("md", "慢查询", "slow-md", Some(&db.id), "# 慢查询\n内容".as_bytes());
-        let xlsx = env.file("xlsx", "报表", "report-xlsx", None, b"PK-not-really-xlsx-bytes");
+        let md = env.file(
+            "md",
+            "慢查询",
+            "slow-md",
+            Some(&db.id),
+            "# 慢查询\n内容".as_bytes(),
+        );
+        let xlsx = env.file(
+            "xlsx",
+            "报表",
+            "report-xlsx",
+            None,
+            b"PK-not-really-xlsx-bytes",
+        );
         let trashed = env.file("md", "旧笔记", "old-note", Some(&ops.id), b"old note body");
         // 数据库哈希先与磁盘一致（回收站中的行不参与扫描），便于逐项比较。
         env.service.template_scan().unwrap();
         env.service.trash_move(&trashed.id).unwrap();
         let before = env.dump();
         let archive = env.export("backup.zip");
-        let bytes = fs::read(env.root.join(env.service.repository.file_row(&md.id).unwrap().unwrap().rel_path)).unwrap();
+        let bytes = fs::read(
+            env.root.join(
+                env.service
+                    .repository
+                    .file_row(&md.id)
+                    .unwrap()
+                    .unwrap()
+                    .rel_path,
+            ),
+        )
+        .unwrap();
         assert_eq!(bytes, "# 慢查询\n内容".as_bytes());
         assert!(env.leftovers().is_empty(), "{:?}", env.leftovers());
 
@@ -1237,7 +1351,11 @@ mod tests {
         let after: Vec<String> = env
             .dump()
             .into_iter()
-            .filter(|l| !l.contains("hello-searchis") && !l.contains("email-work") && !l.contains("addr-home"))
+            .filter(|l| {
+                !l.contains("hello-searchis")
+                    && !l.contains("email-work")
+                    && !l.contains("addr-home")
+            })
             .collect();
         assert_eq!(after, before);
         for id in [&md.id, &xlsx.id, &trashed.id] {
@@ -1245,7 +1363,12 @@ mod tests {
             let on_disk = fs::read(env.root.join(&row.rel_path)).unwrap();
             assert_eq!(sha(&on_disk), row.sha256);
         }
-        let trashed_row = env.service.repository.file_row(&trashed.id).unwrap().unwrap();
+        let trashed_row = env
+            .service
+            .repository
+            .file_row(&trashed.id)
+            .unwrap()
+            .unwrap();
         assert!(trashed_row.rel_path.starts_with(".trash/"));
         assert!(env.leftovers().is_empty(), "{:?}", env.leftovers());
     }
@@ -1263,10 +1386,24 @@ mod tests {
         let archive = env.export("b.zip");
         let index = backup::inspect_zip(&archive).unwrap();
         let parsed = backup::parse_backup(&index.backup).unwrap();
-        let kept_file = parsed.snippets.iter().find(|s| s.id == kept.id).unwrap().file.clone().unwrap();
+        let kept_file = parsed
+            .snippets
+            .iter()
+            .find(|s| s.id == kept.id)
+            .unwrap()
+            .file
+            .clone()
+            .unwrap();
         assert_eq!(kept_file.sha256, sha(b"edited externally"));
         assert!(!kept_file.missing);
-        let gone_file = parsed.snippets.iter().find(|s| s.id == gone.id).unwrap().file.clone().unwrap();
+        let gone_file = parsed
+            .snippets
+            .iter()
+            .find(|s| s.id == gone.id)
+            .unwrap()
+            .file
+            .clone()
+            .unwrap();
         assert!(gone_file.missing);
         backup::check_references(&parsed, &index).unwrap();
     }
@@ -1277,7 +1414,10 @@ mod tests {
         env.text("a", "x", None, "plain");
         let existing = env.dir.path().join("exists.zip");
         fs::write(&existing, b"keep me").unwrap();
-        let error = env.service.export_confirm(existing.to_str().unwrap()).unwrap_err();
+        let error = env
+            .service
+            .export_confirm(existing.to_str().unwrap())
+            .unwrap_err();
         assert_eq!(error.code, "EXPORT_FAILED");
         assert_eq!(fs::read(&existing).unwrap(), b"keep me");
         let outcome = env
@@ -1286,10 +1426,7 @@ mod tests {
             .unwrap();
         assert!(outcome.path.ends_with("plain-name.zip"));
         assert!(Path::new(&outcome.path).exists());
-        assert!(env
-            .service
-            .export_confirm("relative/x.zip")
-            .is_err());
+        assert!(env.service.export_confirm("relative/x.zip").is_err());
         assert!(env.leftovers().is_empty(), "{:?}", env.leftovers());
     }
 
@@ -1301,7 +1438,10 @@ mod tests {
         let preview = env.service.export_preview("").unwrap();
         assert_eq!(preview.snippet_count, 2);
         assert_eq!(preview.template_count, 1);
-        assert_eq!(preview.template_bytes, env.service.repository.backup_file_rows().unwrap()[0].size as u64);
+        assert_eq!(
+            preview.template_bytes,
+            env.service.repository.backup_file_rows().unwrap()[0].size as u64
+        );
         assert!(!preview.exceeds_limit);
     }
 
@@ -1310,9 +1450,23 @@ mod tests {
     #[test]
     fn malicious_archives_are_rejected_before_anything_is_written() {
         let env = env();
-        for name in ["../evil.sh", "/tmp/evil.sh", "templates/../../evil.sh", "templates/a\\..\\evil"] {
+        for name in [
+            "../evil.sh",
+            "/tmp/evil.sh",
+            "templates/../../evil.sh",
+            "templates/a\\..\\evil",
+        ] {
             let archive = env.dir.path().join("evil.zip");
-            make_zip(&archive, &[(BACKUP_JSON_NAME, br#"{"schemaVersion":2,"groups":[],"snippets":[]}"#.to_vec()), (name, b"boom".to_vec())]);
+            make_zip(
+                &archive,
+                &[
+                    (
+                        BACKUP_JSON_NAME,
+                        br#"{"schemaVersion":2,"groups":[],"snippets":[]}"#.to_vec(),
+                    ),
+                    (name, b"boom".to_vec()),
+                ],
+            );
             let before = env.dump();
             let error = env.validate(&archive).unwrap_err();
             assert_eq!(error.code, "BACKUP_ARCHIVE_INVALID", "{name}");
@@ -1330,9 +1484,25 @@ mod tests {
         let env = env();
         let body = b"hello template";
         let archive = env.dir.path().join("x.zip");
-        make_zip(&archive, &[(BACKUP_JSON_NAME, file_backup(body, None)), ("templates/运维/文档.md", body.to_vec()), ("templates/extra.md", b"?".to_vec())]);
-        assert_eq!(env.validate(&archive).unwrap_err().code, "BACKUP_ARCHIVE_INVALID");
-        make_zip(&archive, &[(BACKUP_JSON_NAME, file_backup(body, Some(sha(b"different")))), ("templates/运维/文档.md", body.to_vec())]);
+        make_zip(
+            &archive,
+            &[
+                (BACKUP_JSON_NAME, file_backup(body, None)),
+                ("templates/运维/文档.md", body.to_vec()),
+                ("templates/extra.md", b"?".to_vec()),
+            ],
+        );
+        assert_eq!(
+            env.validate(&archive).unwrap_err().code,
+            "BACKUP_ARCHIVE_INVALID"
+        );
+        make_zip(
+            &archive,
+            &[
+                (BACKUP_JSON_NAME, file_backup(body, Some(sha(b"different")))),
+                ("templates/运维/文档.md", body.to_vec()),
+            ],
+        );
         let error = env.validate(&archive).unwrap_err();
         assert_eq!(error.code, "BACKUP_ARCHIVE_INVALID");
         assert!(!error.message.contains("文档"));
@@ -1349,7 +1519,12 @@ mod tests {
         assert!(!validation.valid);
         assert!(!validation.errors.is_empty());
         assert!(env.leftovers().is_empty());
-        assert_eq!(env.commit(&validation.import_token, false).unwrap_err().code, "IMPORT_FAILED");
+        assert_eq!(
+            env.commit(&validation.import_token, false)
+                .unwrap_err()
+                .code,
+            "IMPORT_FAILED"
+        );
     }
 
     // ------------------------------------------------------------ v1 与合并
@@ -1372,7 +1547,14 @@ mod tests {
         let first = env.commit(&validation.import_token, false).unwrap();
         assert_eq!(first.inserted, 1);
         let snippet = env.service.get("a1").unwrap();
-        assert_eq!((snippet.kind.as_str(), snippet.language.as_str(), snippet.key.as_str()), ("text", "plain", "old-key"));
+        assert_eq!(
+            (
+                snippet.kind.as_str(),
+                snippet.language.as_str(),
+                snippet.key.as_str()
+            ),
+            ("text", "plain", "old-key")
+        );
         assert_eq!(snippet.group_id, None);
         let before = env.dump();
         let again = env.commit(&validation.import_token, false).unwrap();
@@ -1386,8 +1568,13 @@ mod tests {
         let local = env.file("md", "本地", "shared-key", None, b"local body");
         let local_row = env.service.repository.file_row(&local.id).unwrap().unwrap();
         let path = env.dir.path().join("c.json");
-        fs::write(&path, serde_json::json!({"schemaVersion":1,"snippets":[
-            {"id":"other-id","key":"shared-key","title":"导入","content":"imported"}]}).to_string()).unwrap();
+        fs::write(
+            &path,
+            serde_json::json!({"schemaVersion":1,"snippets":[
+            {"id":"other-id","key":"shared-key","title":"导入","content":"imported"}]})
+            .to_string(),
+        )
+        .unwrap();
         let validation = env.validate(&path).unwrap();
         assert_eq!(validation.conflict_count, 1);
         assert_eq!(validation.conflict_keys, vec!["shared-key".to_string()]);
@@ -1415,7 +1602,10 @@ mod tests {
             {"id": "new-1", "name": "运维 "},
             {"id": "new-2", "name": "子级", "parentId": "new-1"}],
             "snippets":[]});
-        make_zip(&archive, &[(BACKUP_JSON_NAME, serde_json::to_vec(&backup).unwrap())]);
+        make_zip(
+            &archive,
+            &[(BACKUP_JSON_NAME, serde_json::to_vec(&backup).unwrap())],
+        );
         // 备份内同级同名（"运维" 与 "运维 " 去空白后相同）本身非法
         assert!(!env.validate(&archive).unwrap().valid);
         let backup = serde_json::json!({"schemaVersion":2,"groups":[
@@ -1423,7 +1613,10 @@ mod tests {
             {"id": "new-1", "name": "新根"},
             {"id": "new-2", "name": "运维", "parentId": "new-1"}],
             "snippets":[]});
-        make_zip(&archive, &[(BACKUP_JSON_NAME, serde_json::to_vec(&backup).unwrap())]);
+        make_zip(
+            &archive,
+            &[(BACKUP_JSON_NAME, serde_json::to_vec(&backup).unwrap())],
+        );
         let outcome = env.import(&archive);
         assert_eq!(outcome.groups_added, 2);
         assert_eq!(env.service.group_list().unwrap().len(), 3);
@@ -1437,9 +1630,18 @@ mod tests {
         fs::create_dir_all(env.root.join("运维")).unwrap();
         fs::write(env.root.join("运维/文档.md"), b"unrelated stray file").unwrap();
         let archive = env.dir.path().join("f.zip");
-        make_zip(&archive, &[(BACKUP_JSON_NAME, file_backup(body, None)), ("templates/运维/文档.md", body.to_vec())]);
+        make_zip(
+            &archive,
+            &[
+                (BACKUP_JSON_NAME, file_backup(body, None)),
+                ("templates/运维/文档.md", body.to_vec()),
+            ],
+        );
         env.import(&archive);
-        assert_eq!(fs::read(env.root.join("运维/文档.md")).unwrap(), b"unrelated stray file");
+        assert_eq!(
+            fs::read(env.root.join("运维/文档.md")).unwrap(),
+            b"unrelated stray file"
+        );
         let row = env.service.repository.file_row("f1").unwrap().unwrap();
         assert_eq!(row.rel_path, "运维/文档 (2).md");
         assert_eq!(fs::read(env.root.join(&row.rel_path)).unwrap(), body);
@@ -1470,7 +1672,14 @@ mod tests {
                               "contentSha256": sha(body), "modifiedAt": "2026-01-01T00:00:00.000Z"}}]
             }))
             .unwrap();
-            make_zip(&archive, &[(BACKUP_JSON_NAME, index_json), ("templates/新分组/文档.md", body.to_vec()), ("templates/另一个.md", body.to_vec())]);
+            make_zip(
+                &archive,
+                &[
+                    (BACKUP_JSON_NAME, index_json),
+                    ("templates/新分组/文档.md", body.to_vec()),
+                    ("templates/另一个.md", body.to_vec()),
+                ],
+            );
             let db_before = env.dump();
             let tree_before = tree(&env.root);
             let validation = env.validate(&archive).unwrap();
@@ -1480,12 +1689,21 @@ mod tests {
             assert_eq!(error.code, "TEMPLATE_FS_FAILED", "{stage}");
             assert_eq!(env.dump(), db_before, "{stage}");
             assert_eq!(tree(&env.root), tree_before, "{stage}");
-            assert_eq!(fs::read(env.root.join("运维/文档.md")).unwrap(), b"local version", "{stage}");
+            assert_eq!(
+                fs::read(env.root.join("运维/文档.md")).unwrap(),
+                b"local version",
+                "{stage}"
+            );
             assert!(env.leftovers().is_empty(), "{stage}: {:?}", env.leftovers());
             // 失败后可重新校验并成功导入
             let validation = env.validate(&archive).unwrap();
             env.commit(&validation.import_token, false).unwrap();
-            let row = env.service.repository.file_row(&existing.id).unwrap().unwrap();
+            let row = env
+                .service
+                .repository
+                .file_row(&existing.id)
+                .unwrap()
+                .unwrap();
             assert_eq!(row.rel_path, "新分组/文档.md");
             assert_eq!(fs::read(env.root.join("新分组/文档.md")).unwrap(), body);
             assert!(!env.root.join("运维/文档.md").exists());
@@ -1512,7 +1730,14 @@ mod tests {
                           "contentSha256": sha(body), "modifiedAt": "2026-01-01T00:00:00.000Z"}}]
         }))
         .unwrap();
-        make_zip(&archive, &[(BACKUP_JSON_NAME, index_json), ("templates/新分组/文档.md", body.to_vec()), ("templates/另一个.md", body.to_vec())]);
+        make_zip(
+            &archive,
+            &[
+                (BACKUP_JSON_NAME, index_json),
+                ("templates/新分组/文档.md", body.to_vec()),
+                ("templates/另一个.md", body.to_vec()),
+            ],
+        );
         let db_before = env.dump();
         let tree_before = tree(&env.root);
         let validation = env.validate(&archive).unwrap();
@@ -1523,13 +1748,21 @@ mod tests {
         env.service.repository.inject_import_commit_failure(false);
         assert_eq!(env.dump(), db_before);
         assert_eq!(tree(&env.root), tree_before);
-        assert_eq!(fs::read(env.root.join("运维/文档.md")).unwrap(), b"local version");
+        assert_eq!(
+            fs::read(env.root.join("运维/文档.md")).unwrap(),
+            b"local version"
+        );
         assert!(!env.root.join("新分组").exists());
         assert!(env.leftovers().is_empty(), "{:?}", env.leftovers());
         // 失败后可重新校验并成功导入
         let validation = env.validate(&archive).unwrap();
         env.commit(&validation.import_token, false).unwrap();
-        let row = env.service.repository.file_row(&existing.id).unwrap().unwrap();
+        let row = env
+            .service
+            .repository
+            .file_row(&existing.id)
+            .unwrap()
+            .unwrap();
         assert_eq!(row.rel_path, "新分组/文档.md");
         assert_eq!(fs::read(env.root.join("新分组/文档.md")).unwrap(), body);
         assert!(!env.root.join("运维/文档.md").exists());
@@ -1541,7 +1774,13 @@ mod tests {
         let env = env();
         let body = b"payload";
         let archive = env.dir.path().join("src.zip");
-        make_zip(&archive, &[(BACKUP_JSON_NAME, file_backup(body, None)), ("templates/运维/文档.md", body.to_vec())]);
+        make_zip(
+            &archive,
+            &[
+                (BACKUP_JSON_NAME, file_backup(body, None)),
+                ("templates/运维/文档.md", body.to_vec()),
+            ],
+        );
         let before = env.dump();
         let tree_before = tree(&env.root);
         let validation = env.validate(&archive).unwrap();
@@ -1557,7 +1796,11 @@ mod tests {
         fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
             for entry in fs::read_dir(dir).unwrap().flatten() {
                 let path = entry.path();
-                let rel = path.strip_prefix(base).unwrap().to_string_lossy().into_owned();
+                let rel = path
+                    .strip_prefix(base)
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned();
                 if path.is_dir() {
                     out.push(format!("{rel}/"));
                     walk(base, &path, out);
@@ -1653,7 +1896,10 @@ mod tests {
         };
         let good = env.dir.path().join("exports");
         fs::create_dir_all(&good).unwrap();
-        assert_eq!(update(serde_json::json!(good)).unwrap().export_dir, Some(good.to_string_lossy().into_owned()));
+        assert_eq!(
+            update(serde_json::json!(good)).unwrap().export_dir,
+            Some(good.to_string_lossy().into_owned())
+        );
         let file = env.dir.path().join("a-file");
         fs::write(&file, b"x").unwrap();
         for bad in [
@@ -1665,13 +1911,21 @@ mod tests {
             let error = update(bad).unwrap_err();
             assert_eq!(error.code, "VALIDATION_FAILED");
         }
-        assert_eq!(env.service.get_settings(false).unwrap().settings.export_dir, Some(good.to_string_lossy().into_owned()));
+        assert_eq!(
+            env.service.get_settings(false).unwrap().settings.export_dir,
+            Some(good.to_string_lossy().into_owned())
+        );
         if unsafe { libc::geteuid() } != 0 {
             let locked = env.dir.path().join("locked");
             fs::create_dir_all(&locked).unwrap();
-            fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o500)).unwrap();
-            assert_eq!(update(serde_json::json!(locked)).unwrap_err().code, "VALIDATION_FAILED");
-            fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+            fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o500))
+                .unwrap();
+            assert_eq!(
+                update(serde_json::json!(locked)).unwrap_err().code,
+                "VALIDATION_FAILED"
+            );
+            fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(0o700))
+                .unwrap();
         }
         assert_eq!(update(serde_json::Value::Null).unwrap().export_dir, None);
     }
@@ -1700,7 +1954,12 @@ mod tests {
         let mut chunk = vec![0u8; 1024 * 1024];
         for n in 0..25 {
             let snippet = env.file("md", &format!("大文件 {n}"), &format!("big-{n}"), None, b"");
-            let row = env.service.repository.file_row(&snippet.id).unwrap().unwrap();
+            let row = env
+                .service
+                .repository
+                .file_row(&snippet.id)
+                .unwrap()
+                .unwrap();
             let mut out = fs::File::create(env.root.join(&row.rel_path)).unwrap();
             for _ in 0..20 {
                 for byte in chunk.iter_mut() {
@@ -1714,7 +1973,10 @@ mod tests {
         }
         let started = Instant::now();
         let archive = env.dir.path().join("big.zip");
-        let outcome = env.service.export_confirm(archive.to_str().unwrap()).unwrap();
+        let outcome = env
+            .service
+            .export_confirm(archive.to_str().unwrap())
+            .unwrap();
         let export = started.elapsed();
         env.service.reset_examples().unwrap();
         let started = Instant::now();

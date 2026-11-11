@@ -16,13 +16,13 @@ use std::{
 
 use super::SnippetService;
 use crate::{
+    desktop::{desktop_entries_for, find_desktop_entry},
     error::AppError,
     model::{
         Group, GroupCreateInput, GroupDeleteInput, GroupDeleteOutcome, GroupUpdateInput,
         OpenWithCandidate, ScanResult, Snippet, TemplateCreateBlankInput, TemplateImportInput,
         TemplateImportOutcome, TemplateImportRejected, TemplateOpenInput, TemplateUpdateInput,
     },
-    platform::files as platform_files,
     storage::{FileMove, FileRow, GroupDeleteFs, NewFile, UpdateFile},
     templates::{
         fsops::{self, fs_error},
@@ -734,14 +734,14 @@ impl SnippetService {
     pub fn template_open(&self, input: TemplateOpenInput) -> Result<(), AppError> {
         let (row, path) = self.open_target(&input.id)?;
         match input.desktop_id {
-            None => platform_files::xdg_open(&path),
+            None => self.opener()?.open(&path),
             Some(desktop_id) => {
-                let mime = platform_files::mime_of(&path);
-                let entry =
-                    platform_files::find_desktop_entry(&desktop_id, &mime).ok_or_else(|| {
-                        AppError::new("TEMPLATE_OPEN_FAILED", "所选应用已不可用。请重新选择。")
-                    })?;
-                platform_files::launch_desktop(&entry, &path)?;
+                let opener = self.opener()?;
+                let mime = opener.mime_of(&path);
+                let entry = find_desktop_entry(&desktop_id, &mime).ok_or_else(|| {
+                    AppError::new("TEMPLATE_OPEN_FAILED", "所选应用已不可用。请重新选择。")
+                })?;
+                opener.launch_desktop(&entry, &path)?;
                 self.remember_open_with(&row.ext, &desktop_id)
             }
         }
@@ -765,8 +765,8 @@ impl SnippetService {
         id: &str,
     ) -> Result<Vec<OpenWithCandidate>, AppError> {
         let (_, path) = self.open_target(id)?;
-        let mime = platform_files::mime_of(&path);
-        Ok(platform_files::desktop_entries_for(&mime)
+        let mime = self.opener()?.mime_of(&path);
+        Ok(desktop_entries_for(&mime)
             .into_iter()
             .map(|entry| OpenWithCandidate {
                 desktop_id: entry.id,
@@ -1157,7 +1157,10 @@ mod tests {
         let created = &out.created[0];
         assert_eq!(created.title, "链接");
         assert_eq!(fs::read(env.root.join("链接.md")).unwrap(), b"# hello");
-        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert!(fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink());
         assert_eq!(fs::read(&target).unwrap(), b"# hello");
         let dump = format!("{created:?}");
         assert!(!dump.contains(env.scratch.to_str().unwrap()));

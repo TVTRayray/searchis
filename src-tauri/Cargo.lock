@@ -3731,6 +3731,7 @@ dependencies = [
  "pulldown-cmark",
  "rand 0.9.5",
  "rusqlite",
+ "searchis-core",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -3746,6 +3747,25 @@ dependencies = [
  "uuid",
  "x11rb",
  "zbus",
+ "zip",
+]
+
+[[package]]
+name = "searchis-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "hex",
+ "libc",
+ "pulldown-cmark",
+ "rand 0.9.5",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.19",
+ "umya-spreadsheet",
+ "uuid",
  "zip",
 ]
 

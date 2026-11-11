@@ -7,12 +7,12 @@
 
 ## app-architecture: G1 Cargo workspace 与 searchis-core 抽取
 
-- [ ] 1.1 根 workspace：`crates/searchis-core`、`searchis-platform`（占位）、`searchis-app`（占位）；`[workspace.dependencies]` 锁定 `gpui-kit = "=0.9.1"`
-- [ ] 1.2 业务模块迁入 core（`git mv`），平台能力抽为 `ports`；`platform/files.rs` 纯函数迁入 core
-- [ ] 1.3 `src-tauri` 改为依赖 core，保留 Tauri/X11 适配实现端口；行为不变
-- [ ] 1.4 路径解析一致性测试；Tauri 版数据夹具打开一致性测试
-- [ ] 1.5 处理 rsproxy 缺 gpui-fast 0.1.14 的 `test-support` 解析问题（项目级 `.cargo/config.toml` 或记录替代方案）
-- [ ] 1.6 `cargo test -p searchis-core`、`cd src-tauri && cargo test` 通过；记录迁移前后测试数量；`cargo tree` 证明 core 无 UI/平台依赖
+- [x] 1.1 根 workspace：`crates/searchis-core`、`searchis-platform`（占位）、`searchis-app`（占位）；`[workspace.dependencies]` 锁定 `gpui-kit = "=0.9.1"`
+- [x] 1.2 业务模块迁入 core（`git mv`），平台能力抽为 `ports`；`platform/files.rs` 纯函数迁入 core
+- [x] 1.3 `src-tauri` 改为依赖 core，保留 Tauri/X11 适配实现端口；行为不变
+- [x] 1.4 路径解析一致性测试；Tauri 版数据夹具打开一致性测试
+- [x] 1.5 处理 rsproxy 缺 gpui-fast 0.1.14 的 `test-support` 解析问题（项目级 `.cargo/config.toml` 或记录替代方案）
+- [x] 1.6 `cargo test -p searchis-core`、`cd src-tauri && cargo test` 通过；记录迁移前后测试数量；`cargo tree` 证明 core 无 UI/平台依赖
 
 ## wayland-platform: G2 KDE Wayland 平台适配层与隔离验收
 

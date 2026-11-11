@@ -1,0 +1,36 @@
+task_id: implementer-mwbt9tem-o0af6
+lease_id: lease-mwbt9tem-p64mz
+outcome: completed
+summary: >
+  建立根 Cargo workspace（searchis-core + 两个空占位 crate；src-tauri 不入 workspace，路径依赖 core）。
+  model/error/validation/logging/storage/search_index/service/templates/backup/format_copy 经 git mv 迁入 core；
+  新增 ports（TextClipboard、FormatClipboard、WindowManager/WindowHandle、FileOpener）、desktop（.desktop/MIME/Exec 纯函数）、
+  paths（数据/配置/日志目录，与 Tauri 版 dirs+identifier 一致）。service 通过 with_file_opener 注入 FileOpener，
+  xdg-open/xdg-mime/应用启动留在 src-tauri 的 SystemFileOpener。src-tauri 仅改导入与适配，行为不变。
+  [workspace.dependencies] 锁定 gpui-kit =0.9.1。
+evidence:
+  changed_files:
+    - Cargo.toml
+    - Cargo.lock
+    - .cargo/config.toml
+    - .gitignore
+    - crates/searchis-core/** (Cargo.toml, src/lib.rs, ports.rs, desktop.rs, paths.rs, tests/compat.rs; 由 src-tauri/src 迁入的各模块)
+    - crates/searchis-platform/** (空占位)
+    - crates/searchis-app/** (空占位)
+    - src-tauri/Cargo.toml
+    - src-tauri/src/lib.rs
+    - src-tauri/src/clipboard.rs
+    - src-tauri/src/platform/{files,x11,x11_clipboard,kglobalaccel,appmenu}.rs
+    - .specflow/changes/phase11-gpui-wayland/tasks.md
+  test_results:
+    - "迁移前 cd src-tauri && cargo test: 218 passed, 1 ignored"
+    - "迁移后 cargo test -p searchis-core: 207 passed, 1 ignored (lib) + 4 passed (tests/compat.rs 新增)"
+    - "迁移后 cd src-tauri && cargo test: 11 passed (x11_clipboard 测试留在适配层)"
+    - "合计 222 passed (>= 218)，无减少；cargo test --workspace 全部通过"
+    - "cargo check --features e2e-webdriver (src-tauri) 编译通过"
+    - "cargo tree -p searchis-core -e normal | grep -iE 'tauri|x11rb|zbus|gpui' 仅匹配根行名称 searchis-core 本身之外无命中（无 tauri*/x11rb/zbus/gpui*）"
+unresolved_issues:
+  - "rsproxy/gpui-fast：本次实测 rsproxy 已含 gpui-fast 0.1.14，gpui-kit =0.9.1 + test-support 可解析并 cargo check 通过，问题不再复现；未覆盖源，.cargo/config.toml 仅留注释与官方 sparse 备选。对后续 slice 无阻塞。"
+  - "夹具一致性测试用 core 当前存储代码生成（该代码与迁移前逐字节相同，git 重命名），未用迁移前二进制生成独立夹具；断言重开后条目/分组/设置/模板哈希/密钥一致且无 .bak 迁移备份。"
+  - "src-tauri/Cargo.toml 仍保留部分 core 已使用的直接依赖（rusqlite 等），未做依赖瘦身以免改变 src-tauri/Cargo.lock 行为。"
+  - "service 中 detect_x11/detect_kglobalaccel 等环境检测仍在 core（仅读环境变量/命令，无平台库依赖），G2/G6 再替换为 Wayland 检测。"

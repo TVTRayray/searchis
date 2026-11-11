@@ -1,16 +1,9 @@
-mod backup;
 mod clipboard;
 mod commands;
-mod error;
-mod format_copy;
-mod logging;
-mod model;
 mod platform;
-mod search_index;
-mod service;
-mod storage;
-mod templates;
-mod validation;
+
+// 业务模块已迁入 searchis-core；这里重新导入，使 `crate::model` 等路径保持不变。
+use searchis_core::{error, logging, model, service, storage};
 
 use std::sync::Arc;
 
@@ -138,10 +131,12 @@ pub fn run() {
             }
         })
         .setup(|app| {
-            let paths = app.path();
-            let data_dir = paths.app_data_dir().map_err(|error| error.to_string())?;
-            let config_dir = paths.app_config_dir().map_err(|error| error.to_string())?;
-            let log_dir = paths.app_log_dir().map_err(|error| error.to_string())?;
+            let data_dir = searchis_core::paths::app_data_dir()
+                .ok_or_else(|| "unknown app data directory".to_string())?;
+            let config_dir = searchis_core::paths::app_config_dir()
+                .ok_or_else(|| "unknown app config directory".to_string())?;
+            let log_dir = searchis_core::paths::app_log_dir()
+                .ok_or_else(|| "unknown app log directory".to_string())?;
             let logger = Arc::new(DiagnosticLogger::open(&log_dir));
 
             // 启动 Unix Domain Socket 服务，支持 sxhkd 和 CLI 秒级呼出与单实例通信
@@ -262,7 +257,9 @@ pub fn run() {
             let state = match Repository::open_with_paths(&data_dir, &config_dir) {
                 Ok(repository) => AppState {
                     service: Some(Arc::new(
-                        SnippetService::new(repository).with_templates(data_dir.join("templates")),
+                        SnippetService::new(repository)
+                            .with_file_opener(Arc::new(platform::files::SystemFileOpener))
+                            .with_templates(data_dir.join("templates")),
                     )),
                     startup_error: None,
                     logger: Arc::clone(&logger),

@@ -1,19 +1,18 @@
 runtime_mode: managed
 active_changes:
   - change_id: phase11-gpui-wayland
-    state: awaiting_plan_approval
-    updated_at: 2026-11-11T03:50:26.091Z
+    state: ready
+    updated_at: 2026-11-11T08:08:00.194Z
 recent_events:
-  - at: 2026-11-11T03:50:26.091Z
-    event: plan_submitted
+  - at: 2026-11-11T08:08:00.194Z
+    event: qa_passed
+    detail: app-architecture
     change_id: phase11-gpui-wayland
-  - at: 2026-11-11T03:49:08.371Z
-    event: spec_paths_added
-    detail: '{"spec":"settings-onboarding","paths":["artifacts/phase11/**"],"reason":"Planner（规划阶段）：视觉基准与对照截图证据目录，见
-      contracts/32～36"}'
+  - at: 2026-11-11T08:08:00.194Z
+    event: spec_ready
+    detail: wayland-platform
     change_id: phase11-gpui-wayland
-  - at: 2026-11-11T03:49:08.290Z
-    event: spec_paths_added
-    detail: '{"spec":"snippet-editing","paths":["artifacts/phase11/**"],"reason":"Planner（规划阶段）：视觉基准与对照截图证据目录，见
-      contracts/32～36"}'
+  - at: 2026-11-11T08:05:48.266Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
     change_id: phase11-gpui-wayland

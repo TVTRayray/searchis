@@ -16,6 +16,7 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+searchis-core = { path = "../crates/searchis-core" }
 chrono = { version = "0.4", features = ["serde"] }
 hex = "0.4"
 libc = "0.2"
@@ -42,4 +43,4 @@ tempfile = "3"
 
 [features]
 # Only the local E2E binary exposes an embedded WebDriver server.
-e2e-webdriver = ["dep:tauri-plugin-wdio-webdriver", "dep:tauri-plugin-wdio"]
+e2e-webdriver = ["dep:tauri-plugin-wdio-webdriver", "dep:tauri-plugin-wdio", "searchis-core/e2e-webdriver"]

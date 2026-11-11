@@ -123,9 +123,10 @@ fn now_string() -> String {
 
 fn norm_ts(value: Option<&Value>) -> Option<String> {
     let text = value?.as_str()?;
-    DateTime::parse_from_rfc3339(text)
-        .ok()
-        .map(|d| d.with_timezone(&Utc).to_rfc3339_opts(SecondsFormat::Millis, true))
+    DateTime::parse_from_rfc3339(text).ok().map(|d| {
+        d.with_timezone(&Utc)
+            .to_rfc3339_opts(SecondsFormat::Millis, true)
+    })
 }
 
 fn opt_string(value: Option<&Value>) -> Option<String> {
@@ -151,7 +152,10 @@ fn string_list(value: Option<&Value>, field: &str) -> Result<Vec<String>, String
 }
 
 fn valid_ext(ext: &str) -> bool {
-    ext.chars().count() <= 16 && ext.chars().all(|ch| ch.is_alphanumeric() && !ch.is_uppercase())
+    ext.chars().count() <= 16
+        && ext
+            .chars()
+            .all(|ch| ch.is_alphanumeric() && !ch.is_uppercase())
 }
 
 fn valid_sha(value: &str) -> bool {
@@ -163,9 +167,14 @@ pub fn parse_backup(value: &Value) -> Result<ParsedBackup, Vec<String>> {
     let Some(obj) = value.as_object() else {
         return Err(vec!["备份内容必须是 JSON 对象".into()]);
     };
-    let version = obj.get("schemaVersion").and_then(Value::as_i64).unwrap_or(0);
+    let version = obj
+        .get("schemaVersion")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
     if version != 1 && version != 2 {
-        return Err(vec![format!("schemaVersion 必须为 1 或 2，实际为 {version}")]);
+        return Err(vec![format!(
+            "schemaVersion 必须为 1 或 2，实际为 {version}"
+        )]);
     }
     let mut errors: Vec<String> = Vec::new();
     let mut fail = |message: String| {
@@ -183,7 +192,11 @@ pub fn parse_backup(value: &Value) -> Result<ParsedBackup, Vec<String>> {
             Some(items) => {
                 let mut ids: HashSet<String> = HashSet::new();
                 for (i, item) in items.iter().enumerate() {
-                    let Some(id) = item.get("id").and_then(Value::as_str).filter(|s| !s.is_empty() && s.len() <= 64) else {
+                    let Some(id) = item
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty() && s.len() <= 64)
+                    else {
                         fail(format!("分组 {i}: id 无效"));
                         continue;
                     };
@@ -191,7 +204,9 @@ pub fn parse_backup(value: &Value) -> Result<ParsedBackup, Vec<String>> {
                         fail(format!("分组 {i}: id 重复"));
                         continue;
                     }
-                    let name = match validate_group_name(item.get("name").and_then(Value::as_str).unwrap_or("")) {
+                    let name = match validate_group_name(
+                        item.get("name").and_then(Value::as_str).unwrap_or(""),
+                    ) {
                         Ok(name) => name,
                         Err(_) => {
                             fail(format!("分组 {i}: 名称无效"));
@@ -205,7 +220,11 @@ pub fn parse_backup(value: &Value) -> Result<ParsedBackup, Vec<String>> {
                         name,
                         parent_id: opt_string(item.get("parentId")),
                         sort_order: item.get("sortOrder").and_then(Value::as_i64).unwrap_or(0),
-                        updated_at: if updated < created { created.clone() } else { updated },
+                        updated_at: if updated < created {
+                            created.clone()
+                        } else {
+                            updated
+                        },
                         created_at: created,
                     });
                 }
@@ -303,7 +322,10 @@ fn parse_snippet(
         .filter(|s| !s.is_empty() && s.len() <= 64)
         .ok_or("缺少或无效的 id 字段")?
         .to_owned();
-    let raw_key = item.get("key").and_then(Value::as_str).ok_or("缺少 key 字段")?;
+    let raw_key = item
+        .get("key")
+        .and_then(Value::as_str)
+        .ok_or("缺少 key 字段")?;
     let key = normalize_key(raw_key).map_err(|_| "key 不合法".to_owned())?;
     let kind = if version == 1 {
         "text".to_owned()
@@ -341,7 +363,10 @@ fn parse_snippet(
     let language = if version == 1 {
         "plain".to_owned()
     } else {
-        let language = item.get("language").and_then(Value::as_str).unwrap_or("plain");
+        let language = item
+            .get("language")
+            .and_then(Value::as_str)
+            .unwrap_or("plain");
         if !LANGUAGES.contains(&language) {
             return Err("language 不受支持".into());
         }
@@ -363,7 +388,10 @@ fn parse_snippet(
     if updated_at < created_at {
         updated_at = created_at.clone();
     }
-    let sensitive = item.get("sensitive").and_then(Value::as_bool).unwrap_or(false);
+    let sensitive = item
+        .get("sensitive")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let file = if kind == "file" {
         if sensitive {
             return Err("文件模板不能标记为敏感".into());
@@ -398,7 +426,9 @@ fn parse_snippet(
 }
 
 fn parse_file(value: Option<&Value>, group_ids: &HashSet<&str>) -> Result<BackupFile, String> {
-    let file = value.and_then(Value::as_object).ok_or("文件模板缺少 file 对象")?;
+    let file = value
+        .and_then(Value::as_object)
+        .ok_or("文件模板缺少 file 对象")?;
     let rel_path = file
         .get("relativePath")
         .and_then(Value::as_str)
@@ -421,8 +451,8 @@ fn parse_file(value: Option<&Value>, group_ids: &HashSet<&str>) -> Result<Backup
         .filter(|s| valid_sha(s))
         .ok_or("file.contentSha256 不合法")?
         .to_lowercase();
-    let original_group_id = opt_string(file.get("originalGroupId"))
-        .filter(|id| group_ids.contains(id.as_str()));
+    let original_group_id =
+        opt_string(file.get("originalGroupId")).filter(|id| group_ids.contains(id.as_str()));
     Ok(BackupFile {
         rel_path: rel_path.to_owned(),
         ext: ext.to_owned(),
@@ -430,8 +460,14 @@ fn parse_file(value: Option<&Value>, group_ids: &HashSet<&str>) -> Result<Backup
         sha256,
         modified_at: norm_ts(file.get("modifiedAt")).unwrap_or_else(now_string),
         original_group_id,
-        auto_imported: file.get("autoImported").and_then(Value::as_bool).unwrap_or(false),
-        missing: file.get("missing").and_then(Value::as_bool).unwrap_or(false),
+        auto_imported: file
+            .get("autoImported")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        missing: file
+            .get("missing")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
     })
 }
 
@@ -472,7 +508,13 @@ pub fn build_backup_json(
         .map(|s| {
             let mut value = serde_json::to_value(s).unwrap_or(Value::Null);
             if let Some(map) = value.as_object_mut() {
-                for key in ["fileExt", "fileSize", "fileMtime", "fileMissing", "fileAutoImported"] {
+                for key in [
+                    "fileExt",
+                    "fileSize",
+                    "fileMtime",
+                    "fileMissing",
+                    "fileAutoImported",
+                ] {
                     map.remove(key);
                 }
                 map.insert("file".into(), file_json(s, file_rows, digests));
@@ -585,11 +627,13 @@ fn check_entry_name(name: &str, is_dir: bool) -> Result<Option<String>, AppError
 
 /// 校验 zip 结构并读出 `backup.json`。不解压模板文件。
 pub fn inspect_zip(path: &Path) -> Result<ZipIndex, AppError> {
-    let meta = fs::metadata(path).map_err(|_| AppError::new("IMPORT_FAILED", "无法读取备份文件。"))?;
+    let meta =
+        fs::metadata(path).map_err(|_| AppError::new("IMPORT_FAILED", "无法读取备份文件。"))?;
     if meta.len() > MAX_ZIP_BYTES {
         return Err(too_large("备份包超过 1 GB。"));
     }
-    let file = File::open(path).map_err(|_| AppError::new("IMPORT_FAILED", "无法读取备份文件。"))?;
+    let file =
+        File::open(path).map_err(|_| AppError::new("IMPORT_FAILED", "无法读取备份文件。"))?;
     let mut archive =
         ZipArchive::new(file).map_err(|_| archive_invalid("不是有效的 zip 备份包。"))?;
     if archive.len() > MAX_ARCHIVE_ENTRIES {
@@ -673,7 +717,11 @@ pub fn check_references(backup: &ParsedBackup, index: &ZipIndex) -> Result<(), A
         }
         referenced.insert(file.rel_path.as_str());
     }
-    if index.files.keys().any(|rel| !referenced.contains(rel.as_str())) {
+    if index
+        .files
+        .keys()
+        .any(|rel| !referenced.contains(rel.as_str()))
+    {
         return Err(archive_invalid("备份包包含未被 backup.json 引用的文件。"));
     }
     Ok(())
@@ -688,8 +736,10 @@ pub fn extract_files(
     dest_dir: &Path,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<HashMap<String, PathBuf>, AppError> {
-    let file = File::open(zip_path).map_err(|_| AppError::new("IMPORT_FAILED", "无法读取备份文件。"))?;
-    let mut archive = ZipArchive::new(file).map_err(|_| archive_invalid("不是有效的 zip 备份包。"))?;
+    let file =
+        File::open(zip_path).map_err(|_| AppError::new("IMPORT_FAILED", "无法读取备份文件。"))?;
+    let mut archive =
+        ZipArchive::new(file).map_err(|_| archive_invalid("不是有效的 zip 备份包。"))?;
     let total: u64 = backup.referenced_files().map(|f| f.size).sum();
     let mut done: u64 = 0;
     let mut staged: HashMap<String, PathBuf> = HashMap::new();
@@ -838,7 +888,9 @@ pub fn write_archive(
         .map_err(|_| export_failed("无法写入备份文件。"))?;
     zip.write_all(&json)
         .map_err(|_| export_failed("无法写入备份文件。"))?;
-    let output = zip.finish().map_err(|_| export_failed("无法完成备份文件。"))?;
+    let output = zip
+        .finish()
+        .map_err(|_| export_failed("无法完成备份文件。"))?;
     output
         .sync_all()
         .map_err(|_| export_failed("备份文件同步失败。"))?;
@@ -847,7 +899,9 @@ pub fn write_archive(
         .map_err(|_| export_failed("无法读取备份文件大小。"))?
         .len();
     if size > MAX_ZIP_BYTES {
-        return Err(export_failed(&format!("备份包超过 1 GB 上限（{size} 字节）。")));
+        return Err(export_failed(&format!(
+            "备份包超过 1 GB 上限（{size} 字节）。"
+        )));
     }
     Ok(size)
 }
@@ -882,7 +936,14 @@ mod tests {
 
     #[test]
     fn rejects_traversal_absolute_backslash_and_foreign_entries() {
-        for name in ["templates/../evil.sh", "/etc/evil", "templates/a\\b", "other/x", "../evil", "templates//x"] {
+        for name in [
+            "templates/../evil.sh",
+            "/etc/evil",
+            "templates/a\\b",
+            "other/x",
+            "../evil",
+            "templates//x",
+        ] {
             let zip = zip_with(&[("backup.json", EMPTY), (name, b"x")]);
             let error = inspect_zip(zip.path()).unwrap_err();
             assert_eq!(error.code, "BACKUP_ARCHIVE_INVALID", "{name}");
@@ -893,21 +954,35 @@ mod tests {
     fn rejects_symlink_entries() {
         let file = tempfile::NamedTempFile::new().unwrap();
         let mut zip = ZipWriter::new(file.reopen().unwrap());
-        zip.start_file("backup.json", SimpleFileOptions::default()).unwrap();
-        zip.write_all(EMPTY).unwrap();
-        zip.add_symlink("templates/link", "/etc/passwd", SimpleFileOptions::default())
+        zip.start_file("backup.json", SimpleFileOptions::default())
             .unwrap();
+        zip.write_all(EMPTY).unwrap();
+        zip.add_symlink(
+            "templates/link",
+            "/etc/passwd",
+            SimpleFileOptions::default(),
+        )
+        .unwrap();
         zip.finish().unwrap();
-        assert_eq!(inspect_zip(file.path()).unwrap_err().code, "BACKUP_ARCHIVE_INVALID");
+        assert_eq!(
+            inspect_zip(file.path()).unwrap_err().code,
+            "BACKUP_ARCHIVE_INVALID"
+        );
     }
 
     #[test]
     fn rejects_missing_backup_json_and_garbage() {
         let zip = zip_with(&[("templates/a.md", b"x")]);
-        assert_eq!(inspect_zip(zip.path()).unwrap_err().code, "BACKUP_ARCHIVE_INVALID");
+        assert_eq!(
+            inspect_zip(zip.path()).unwrap_err().code,
+            "BACKUP_ARCHIVE_INVALID"
+        );
         let junk = tempfile::NamedTempFile::new().unwrap();
         std::fs::write(junk.path(), b"not a zip").unwrap();
-        assert_eq!(inspect_zip(junk.path()).unwrap_err().code, "BACKUP_ARCHIVE_INVALID");
+        assert_eq!(
+            inspect_zip(junk.path()).unwrap_err().code,
+            "BACKUP_ARCHIVE_INVALID"
+        );
     }
 
     fn v2_with_file(sha: &str, size: u64) -> Vec<u8> {
@@ -931,18 +1006,31 @@ mod tests {
         let body = b"hello";
         let json = v2_with_file(&sha_of(body), body.len() as u64);
         // 多余文件
-        let zip = zip_with(&[("backup.json", &json), ("templates/a.md", body), ("templates/extra.md", b"x")]);
+        let zip = zip_with(&[
+            ("backup.json", &json),
+            ("templates/a.md", body),
+            ("templates/extra.md", b"x"),
+        ]);
         let index = inspect_zip(zip.path()).unwrap();
         let parsed = parse_backup(&index.backup).unwrap();
-        assert_eq!(check_references(&parsed, &index).unwrap_err().code, "BACKUP_ARCHIVE_INVALID");
+        assert_eq!(
+            check_references(&parsed, &index).unwrap_err().code,
+            "BACKUP_ARCHIVE_INVALID"
+        );
         // 缺文件
         let zip = zip_with(&[("backup.json", &json)]);
         let index = inspect_zip(zip.path()).unwrap();
-        assert_eq!(check_references(&parsed, &index).unwrap_err().code, "BACKUP_ARCHIVE_INVALID");
+        assert_eq!(
+            check_references(&parsed, &index).unwrap_err().code,
+            "BACKUP_ARCHIVE_INVALID"
+        );
         // 大小不符
         let zip = zip_with(&[("backup.json", &json), ("templates/a.md", b"hello!!")]);
         let index = inspect_zip(zip.path()).unwrap();
-        assert_eq!(check_references(&parsed, &index).unwrap_err().code, "BACKUP_ARCHIVE_INVALID");
+        assert_eq!(
+            check_references(&parsed, &index).unwrap_err().code,
+            "BACKUP_ARCHIVE_INVALID"
+        );
     }
 
     #[test]
@@ -953,7 +1041,8 @@ mod tests {
         let zip = zip_with(&[("backup.json", &good), ("templates/a.md", body)]);
         let index = inspect_zip(zip.path()).unwrap();
         let parsed = parse_backup(&index.backup).unwrap();
-        let staged = extract_files(zip.path(), &index, &parsed, dir.path(), &mut |_, _| {}).unwrap();
+        let staged =
+            extract_files(zip.path(), &index, &parsed, dir.path(), &mut |_, _| {}).unwrap();
         assert_eq!(std::fs::read(&staged["a.md"]).unwrap(), body);
 
         let bad = v2_with_file(&sha_of(b"other"), 5);
@@ -961,7 +1050,8 @@ mod tests {
         let index = inspect_zip(zip.path()).unwrap();
         let parsed = parse_backup(&index.backup).unwrap();
         let dir2 = tempfile::tempdir().unwrap();
-        let error = extract_files(zip.path(), &index, &parsed, dir2.path(), &mut |_, _| {}).unwrap_err();
+        let error =
+            extract_files(zip.path(), &index, &parsed, dir2.path(), &mut |_, _| {}).unwrap_err();
         assert_eq!(error.code, "BACKUP_ARCHIVE_INVALID");
     }
 
@@ -997,7 +1087,10 @@ mod tests {
             {"id":"1","key":"K 1","content":"x","groupId":"g","language":"sql","kind":"file"}]});
         let parsed = parse_backup(&v1).unwrap();
         let item = &parsed.snippets[0];
-        assert_eq!((item.kind.as_str(), item.language.as_str()), ("text", "plain"));
+        assert_eq!(
+            (item.kind.as_str(), item.language.as_str()),
+            ("text", "plain")
+        );
         assert_eq!(item.group_id, None);
         assert_eq!(item.key, "k-1");
     }

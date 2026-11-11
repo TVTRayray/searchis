@@ -27,13 +27,8 @@ use x11rb::{
     COPY_DEPTH_FROM_PARENT, CURRENT_TIME, NONE,
 };
 
-use crate::error::AppError;
-
-/// 带格式复制使用的剪贴板写入口。生产实现持有 X11 选区；E2E 构建注入记录替身。
-pub trait FormatClipboard: Send + Sync {
-    /// 原子替换剪贴板内容为 `formats`（格式名 → 字节）。确认成为所有者后才返回成功。
-    fn set_formats(&self, formats: Vec<(String, Vec<u8>)>) -> Result<(), AppError>;
-}
+pub use searchis_core::ports::FormatClipboard;
+use searchis_core::error::AppError;
 
 fn failed(message: &str) -> AppError {
     AppError::new("FORMAT_COPY_FAILED", message)
