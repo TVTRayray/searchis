@@ -1,6 +1,6 @@
 # Orchestrator Runbook: phase11-gpui-wayland
 
-> 读者：在 Herdr pane 中运行的主控 Claude（agent 名 `orchestrator`）。
+> 读者：在 herdr-app（searchis workspace）的 hc 终端中运行的主控 Claude。2026-11-11 起完全使用 herdr-app + herdr-core（`hc`），不再使用旧版 `herdr` CLI 与 agent_status_router。
 > 启动时、每次上下文压缩后、每次不确定下一步时，先重读本文件，再读 `.specflow/changes/phase11-gpui-wayland/state.yaml`。
 > 工作目录：`/home/ray/Projects/CodeRepo/searchis-gpui`（`searchis` 仓库的 worktree，分支 `gpui`）。主仓库目录 `/home/ray/Projects/CodeRepo/searchis` 保持 `main`，不要在那里操作本 change。
 
@@ -13,24 +13,28 @@
 - 修改业务代码（`crates/`、`tools/`、`src/`、`src-tauri/`、`e2e/`、`Cargo.*`、`package*.json` 等），或替 worker 写 `result.yaml` / `reviews/*.md`。
 - 修改规划工件（`proposal.md`、`specs/`、`contracts/`、`design.md`、`ux-design.md`、`docs/design/`、`docs/prds/`）。
 - 未经人明确授权运行 `approve`、`resolve`、`reopen-qa`、`archive`、`approve-agent`、`add-path`，或替 worker 回答权限/问题对话框。
-- 用 `sleep` 轮询。等待 worker 时直接结束本轮，router 会唤醒你。
+- 用 `sleep` 轮询。等待 worker 时直接结束本轮；worker 的 `hc send` 报告和 hc 的 blocked/error/exited 通知会作为下一条输入唤醒你。
 - 在真实会话中自动化 KDE 全局快捷键、写真实剪贴板、自动粘贴、真实前台窗口输入。系统集成验收只用 `tools/acceptance/run.sh`（私有 D-Bus + 嵌套 `kwin_wayland --virtual`）。
-- 关闭不是你创建的 pane；`herdr server stop`。
+- 关闭不是你创建的终端；`hc server stop/restart`。
 - 使用 spec-workflow 主仓库 `/home/ray/Projects/CodeRepo/spec-workflow`（其他项目的工作现场）。只用下方 worktree 的 CLI。
 
 ## 2. 参与者与通信
 
 | 参与者 | 位置 | 你如何联系 |
 |---|---|---|
-| Guide（指导者，可选） | 由人在启动时告知 pane id | `herdr agent prompt <guide-pane> "[ORCH] ..."` |
-| 人（Ray，人工关口） | 看得到所有 pane | `herdr notification show "SpecFlow" --body "..." --sound request`；有 Guide 时同时告知 Guide |
-| Worker | `specflow dispatch` 在你下方切出的 pane | `herdr agent read/prompt <pane>`；状态变化由 router 推送给你 |
+| 人（Ray，人工关口） | 看得到 herdr-app 里所有终端 | 在你自己的终端里直接汇报/提问（必要时 `AskUserQuestion`）；需要引起注意时另发 `notify-send "SpecFlow" "<一句话>"` |
+| Worker | 你用 `hc run --bg` 启动的子终端（`$HC_TERMINAL_ID` 是你的地址） | `hc read <t>`、`hc send <t> "..."`；完成/卡住时 worker 用 `hc send <你的地址>` 报告 |
 
-Worker 模型：默认 Sonnet 5.5（`herdr.args`）；`wayland-platform`、`app-shell`、`quick-search`、`snippet-editing` 的 implementer 用 Opus 5.5（`herdr.spec_args`，派发时写入 history 的 `herdr_agent_args`）。Reviewer 一律 Sonnet 5.5。
+Worker 模型：默认 Sonnet 5.5（`herdr.args`）；`wayland-platform`、`app-shell`、`quick-search`、`snippet-editing` 的 implementer 用 Opus 5.5（`herdr.spec_args`）。Reviewer 一律 Sonnet 5.5。`hc run` 时按此手动传 `--model`。
 
-Router 推给你的消息格式：`[HERDR_ROUTER task_id=<T> worker=<pane> status=<idle|done|blocked|unknown>]`。它只是信号，内容要自己读。
+你会收到两类消息：
 
-人的授权：人亲自输入的指令，或 Guide 转达的 `[GUIDE] HUMAN-APPROVED: ...`。
+- `<hc from="tNN <name>">...</hc>`：worker 主动报告。它只是信号，内容要自己读（result.yaml、review）。
+- `<hc>tNN <name> is blocked (permission) / hit an error / exited ...</hc>`：hc 的状态通知，按 §6 处理。
+
+Worker 是你的子终端（`die_with_parent`）：你的会话退出，它们也会结束。执行期间不要退出。
+
+人的授权：人亲自输入的指令或在 `AskUserQuestion` 中的选择。
 
 ## 3. 命令
 
@@ -38,86 +42,94 @@ Router 推给你的消息格式：`[HERDR_ROUTER task_id=<T> worker=<pane> statu
 
 ```bash
 SF() { node /home/ray/Projects/CodeRepo/spec-workflow-searchis/dist/cli.js "$@"; }   # 下文记作 SF
-ROUTER=/home/ray/.pi/agent/skills/herdr/scripts/agent_status_router.py
 C=phase11-gpui-wayland
 D=.specflow/changes/phase11-gpui-wayland
+W=/home/ray/Projects/CodeRepo/searchis-gpui
 ```
 
 - 状态：`SF status $C`，详细状态见 `$D/state.yaml`（specs[].state、leases、history）。
-- 派发：`SF dispatch $C implementer --spec <id>`、`SF dispatch $C reviewer --spec <id>`。
+- 派发：`SF dispatch $C implementer --spec <id>`、`SF dispatch $C reviewer --spec <id>`；任务提示：`SF prompt $C <T>`。
 - 导入：`SF import-result $C <T> $D/handoffs/<T>.result.yaml`。
-- Router：`$ROUTER register <T> <worker-pane> $HERDR_PANE_ID`、`$ROUTER unregister <T> <worker-pane>`、`$ROUTER status`。
-- Worker 输出：`herdr agent read <pane> --source recent-unwrapped --lines 120`。
+- 终端：`hc ls`、`hc get <t>`、`hc read <t> --lines 120`（working/blocked/error 时只返回屏幕）、`hc send <t> "..."`、`hc kill <t>; hc rm <t>`。
 - 带 glob 的参数一律加单引号（zsh 会展开未加引号的 `**`）。
 
 ## 4. 主循环
 
-每次被唤醒（启动、router 消息、Guide 消息）执行一次：
+每次被唤醒（启动、worker 的 hc 报告、hc 状态通知、人的指令）执行一次：
 
-1. **同步**：读 `state.yaml`，执行 `$ROUTER status`，确认每个有效 lease 都有对应的 router 注册、对应的 worker pane 还活着（`herdr agent list`）。
+1. **同步**：读 `state.yaml`，`hc ls`，确认每个有效 lease 都有对应的活着的 worker 终端（标签 `task=<T>`）。
 2. **按 change 状态行动**：
 
 | change 状态 | 动作 |
 |---|---|
 | `awaiting_plan_approval` | 等待人批准（人运行 `SF approve $C` 或授权你运行），结束本轮 |
 | `ready`（有 spec 为 `ready`） | 派发 implementer（§5） |
-| `implementing` / `reviewing` / `repairing` 且有 lease | 等待 router 消息，结束本轮 |
+| `implementing` / `reviewing` / `repairing` 且有 lease | 等待 worker 消息，结束本轮 |
 | `reviewing` 且该 spec 无 lease | 派发 reviewer（§5） |
 | `repairing` 且无 lease | 派发 implementer（修复轮，worker 只处理最新 QA Findings） |
 | `decision_required` / `blocked` | 升级（§7），结束本轮 |
 | `awaiting_archive_approval` | 收尾（§8） |
 
-3. **收到 router 消息**：按 §6 处理。
+3. **收到 worker / hc 消息**：按 §6 处理。
 
 同一时刻最多一个 worker（`sequential_specs: true`）。
 
 ## 5. 派发
 
-1. 运行 `SF dispatch ...`，从输出里取 task id `<T>`。
-2. 读 `$D/handoffs/<T>.yaml`：
-   - 有 `runtime.pane_id`：Herdr 启动成功。
-   - 没有：看 `state.yaml` 的 history 中有没有 `adapter_fallback`。有的话说明启动失败（例如不在 Herdr pane 中），升级给人并附失败原因，不要自己手动启动。
-3. 立即注册：`$ROUTER register <T> <pane> $HERDR_PANE_ID`。
-4. 给 pane 加标签：`herdr pane rename <pane> "<role>:<spec>"`。
-5. 告知人/Guide：`[ORCH] dispatched <role> <spec> task=<T> pane=<pane> model=<...>`，然后结束本轮。
+1. 运行 `SF dispatch ...`，从输出里取 task id `<T>`。SpecFlow 的 herdr adapter 只认旧版 `herdr`，在 herdr-app 中会记录 `adapter_fallback`（人工交接）——这是预期行为，不需升级。
+2. 用 hc 启动 worker（名字 `impl-gN-<spec>` / `rev-gN-<spec>`，模型见 §2）：
 
-## 6. 处理 router 消息
+```bash
+P="$(SF prompt $C <T>) 先读 CLAUDE.md、.agent/AGENT.md 与 contracts/NN-<spec>.md。<安全约束> 完成（写好 result.yaml）或卡住时，用 hc send $HC_TERMINAL_ID \"<一句话结果>\" 通知编排者。"
+hc run --bg --name <name> --cwd $W --label specflow=phase11 --label task=<T> -- claude --model <model> "$P"
+```
 
-### status=blocked
+   - 安全约束（每次都写）：不得在真实 KDE 会话注入按键、写真实剪贴板、注册真实全局快捷键；GUI/系统集成验证只走 `tools/acceptance/run.sh`。
+   - Reviewer 额外写明：只读审查，除 `$D/` 下 reviews 与 handoffs 结果外不改文件；`## Design Conformance` 节逐条带 `[x]`/pass/通过，实机项标 `pending_human`，且**不得出现字面短语「token 合规检查」「视觉验收清单逐条结果」**（运行时视为模板占位，会拒绝导入；写「token 合规：」）。
+3. 检查返回 JSON 的 `address`；`hc read <t> --lines 0` 确认已开始工作（若卡在信任对话框，通知人处理）。
+4. 告知人：`dispatched <role> <spec> task=<T> terminal=<t> model=<...>`，然后结束本轮。
 
-Worker 以默认权限模式运行，权限对话框由人在 worker pane 里亲自处理。
+## 6. 处理 worker 消息
 
-1. `herdr agent read <pane>` 查看对话框内容。
-2. **权限请求**（运行命令、编辑文件）：`herdr notification show "SpecFlow: worker 等待授权" --body "<role>:<spec> <一句话请求>" --sound request`，结束本轮。
-3. **明显越界**（写 `allowed_paths` 之外的文件、push、删除用户数据、在真实会话写剪贴板或注入按键、写用户 fcitx5/Rime 目录等）：通知人并标记 `[ORCH] BLOCKED-RISK ...`。
+### blocked（permission）
+
+Worker 默认权限模式运行，权限对话框由人在 herdr-app 中该终端里亲自处理。
+
+1. `hc read <t> --lines 0` 查看对话框内容。
+2. **权限请求**：向人说明命令做什么、是否在隔离环境、风险判断，并提示倒计时（Claude Code 会在约 2 分钟后自动拒绝）；需要时 `notify-send`。结束本轮。
+3. **明显越界**（写 `allowed_paths` 之外的文件、push、删除用户数据、在真实会话写剪贴板或注入按键、写用户 fcitx5/Rime 目录等）：标记 `BLOCKED-RISK` 告知人。
 4. **需求或设计提问**：升级（§7）。
-5. 你从不替 worker 按键。`SF approve-agent` 只在人明确授权时使用。
+5. 你从不替 worker 按键（`hc keys`）。`SF approve-agent` 只在人明确授权时使用。
 
-### status=idle / done / unknown
+### error（如 API ECONNRESET）
+
+`hc read <t>` 确认是瞬时错误后，`hc send <t> "API 中断，请先 git status 确认已完成部分，从中断处继续"`。不重新派发。
+
+### 报告完成 / exited / 静默停住
 
 1. 如果 `$D/handoffs/<T>.result.yaml` 不存在：读 worker 输出。
-   - worker 只是忘了写 result 或停在半路：提醒一次 `herdr agent prompt <pane> "请按任务包要求完成工作并写入 result.yaml（字段见任务提示）"`，结束本轮。
-   - worker 在提问，或第二次仍没有 result：升级。
+   - 只是忘了写 result 或停在半路：`hc send <t>` 提醒一次。
+   - 在提问，或第二次仍没有 result：升级。
 2. **导入前检查**（任一项不通过就不导入，升级）：
    - result 里的 `task_id`、`lease_id` 与任务包一致。
-   - implementer：`git status --porcelain` 列出的所有改动路径都匹配任务包 `allowed_paths`（`$D/**` 总是允许）。`target/` 构建产物应被 `.gitignore` 忽略；出现时升级而不是删除。
+   - implementer：`git status --porcelain --untracked-files=all` 列出的所有改动路径都匹配任务包 `allowed_paths`（`$D/**`、`.specflow/state.yaml` 总是允许）。`target/` 应被 `.gitignore` 忽略；出现时升级而不是删除。越界但合同明确要求时，问人是否 `add-path`（有活动 lease 时 add-path 会被拒，先导入再补）。
    - reviewer：`$D/reviews/<T>.md` 已填写（Verdict、Findings、Design Conformance 逐条有结果，实机项标 `pending_human`）；reviewer 不得改动 `$D/**` 以外的文件。
 3. 导入：`SF import-result $C <T> $D/handoffs/<T>.result.yaml`。
-4. 清理：**只在第 3 步 import 成功后**执行 `$ROUTER unregister <T> <pane>` 和 `herdr pane close <pane>`（用 `&&` 串联在 import 之后）。只关闭 dispatch 为本任务创建的 pane。import 被拒时保留 pane，让同一个 worker 按拒绝原因补全。
-   - worker pane 已丢失而 lease 仍有效：新 pane 中启动同 kind/参数的 agent（参数取 `herdr.spec_args` 或 `herdr.args`），发送 `SF prompt $C <T>` 加补全说明，沿用原 task_id/lease_id，更新 router 注册。
+4. 清理：**只在第 3 步 import 成功后**执行 `hc kill <t>; hc rm <t>`（用 `&&` 串联在 import 之后）。import 被拒时保留终端，用 `hc send` 让同一个 worker 按拒绝原因补全。
+   - 修复轮/收尾轮若原 worker 仍在且上下文相关，可把新任务包的 `SF prompt` 发给它复用；否则新开终端。
+   - worker 终端已丢失而 lease 仍有效：用同模型新开终端，发送 `SF prompt $C <T>` 加补全说明，沿用原 task_id/lease_id。
 5. 按新状态继续：
    - spec 变为 `qa_passed`：**先提交，再派发下一个 spec**（§9）。
-   - `repairing`：告知 `[ORCH] <spec> QA repair #n: <Findings 摘要>`，再派发修复轮。
-   - 同一 spec 第二轮修复后仍为 `repairing`：先升级给人，建议是否把该 spec 的 implementer 升级到 `claude-fable-5-2`（需人授权后由人修改 `herdr.spec_args`，并记入 proposal 决策节）。
+   - `repairing`：告知人 `<spec> QA repair #n: <Findings 摘要>`，再派发修复轮。
+   - 同一 spec 第二轮修复后仍为 `repairing`：先问人是否把该 spec 的 implementer 升级到 `claude-fable-5-2`（人授权后修改 `herdr.spec_args`，并记入 proposal 决策节）。
    - `decision_required`：升级（§7）。
    - `reviewing`：派发 reviewer。
 
 ## 7. 升级
 
-- 有 Guide 时：`herdr agent prompt <guide-pane> "[ORCH] ESCALATION <spec> <类别>: <一句话问题>; 证据: <文件路径>; 选项: A) ... B) ..."`
-- 总是：`herdr notification show "SpecFlow 需要决策" --body "<spec>: <一句话>" --sound request`
+在你的终端里向人说明：`ESCALATION <spec> <类别>: <一句话问题>; 证据: <文件路径>; 选项: A) ... B) ...`，优先用 `AskUserQuestion` 给出带推荐项的选项；同时 `notify-send "SpecFlow 需要决策" "<spec>: <一句话>"`。等待人的回答。
 
-发完后结束本轮，等待人的指令或 `[GUIDE]` 消息。
+人做出决策后：按授权修改规划工件、在 proposal「Open Questions and Decisions Needed」节记录，`SF resolve $C <target> --reason "..."`，再继续主循环。
 
 ## 8. 收尾（awaiting_archive_approval）
 
@@ -134,7 +146,8 @@ Worker 以默认权限模式运行，权限对话框由人在 worker pane 里亲
 
 ## 10. 恢复
 
-上下文被压缩或重启后：重读本文件 → `SF status $C` → `$ROUTER status` → `herdr agent list`。
+上下文被压缩或重启后：重读本文件 → `SF status $C` → `hc ls`（按 `task=<T>` 标签找 worker）。
 
-- lease 在、worker pane 也活着：检查是否已注册 router，没有就补注册，然后等待。
-- lease 在、worker 不在：升级。不要重复派发；lease 过期后 runtime 会回收它。
+- lease 在、worker 终端也活着：`hc read <t>` 看进度，继续等待。
+- lease 在、worker 不在：用同模型新开终端续作（§6 第 4 步），或升级。不要重复 dispatch；lease 过期后 runtime 会回收它。
+

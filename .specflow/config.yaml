@@ -69,8 +69,10 @@ agents:
   implementer: { adapter: herdr }
   reviewer: { adapter: herdr }
 
-# Workers launch in a Herdr pane split below the orchestrator pane (HERDR_ENV=1);
-# outside Herdr SpecFlow falls back to the manual handoff.
+# 2026-11-11: the searchis workspace runs on herdr-app + hc. This adapter only detects the legacy
+# `herdr` CLI (HERDR_ENV=1), so dispatch records adapter_fallback and the orchestrator launches
+# workers with `hc run --bg` using `specflow prompt` (see .specflow/ORCHESTRATOR.md §5).
+# kind/args/spec_args below still define each worker's agent and model.
 herdr:
   kind:
     planner: claude
