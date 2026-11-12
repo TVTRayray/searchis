@@ -1,0 +1,67 @@
+task_id: implementer-mwcz7xkv-1l60g
+lease_id: lease-mwcz7xkv-dtbes
+outcome: completed
+summary: >-
+  G5a manager-window 完成（tasks 5.1～5.5；5.6 实机为 pending_human，未勾选）。manager.rs 拆为 windows/manager/ 目录：
+  model.rs（纯逻辑：列表行 Row、视图 Filter、类型筛选、四种排序、管理检索、分组树展平、计数、视图顺序）、
+  keys.rs（管理窗口键盘语义，纯函数）、sidebar.rs（左栏）、list.rs（中栏）、detail.rs（右栏）、mod.rs（窗口、数据载入、
+  回收站操作、确认对话框、键盘拦截）。
+  左栏：全部/固定/最近使用；可折叠分组树（深度缩进、折叠、根“+”与悬停子级“+”、第 3 层不提供子级、计数取自 core、
+  未分组）；可整体折叠的标签区（含“暂无标签”）；回收站（带计数）；底部三按钮沿用 G3。
+  中栏：搜索框（gpui-kit Input，可清除）+“+”新建、类型筛选 全部/文本/文件、扫描摘要、“N 条结果”、重新扫描、排序、
+  虚拟列表（gpui uniform_list，行高固定 56，10,000 条只渲染约 11 行）、行内类型图标/标题/Key/语言或扩展名徽标/
+  文件缺失/分组名/更新日期、敏感只多一个提示点、空状态（含回收站为空、无文件模板、无匹配）。无障碍：行 role=ListBoxOption，
+  名称只含“标题，Key …，敏感内容”，从不含正文。
+  回收站：恢复（Ctrl+R 或按钮）、彻底删除（Delete 或按钮 → 二次确认，文案含标题、Key 与“不可恢复”）、清空（按钮或
+  Ctrl+Shift+Delete → 确认，含数量与“不可恢复”）、移入回收站（Delete）；操作在后台线程调用 core，失败显示 core 的固定
+  文案 + 错误码，Key 冲突恢复显示指引文案 + KEY_CONFLICT 且界面不修改任何记录。确认用 gpui-kit AlertDialog（G5b 统一样式）。
+  键盘：Alt+O、Ctrl+F、↑↓/Ctrl+J/K、Enter、Ctrl+N、Ctrl+E、Delete、Ctrl+R、Ctrl+Shift+Delete、Ctrl+1～4、Ctrl+[ / ]（按左栏
+  顺序含分组与标签）、Ctrl+T、Ctrl+/ 或 F1、Esc；输入法组合态（任一输入框有 marked text）一律不拦截；对话框打开时不拦截。
+  清单 keys::SHORTCUTS 供 G6 速查使用。
+  检索窗口请求：apply_request 现在消费 ManagerRequest——Ctrl+E 选中条目（回收站条目自动切到回收站视图、清空搜索与类型筛选；
+  片段库未载入时保留到载入完成）；Ctrl+N 打开新建表单并预填 Key，焦点在第一个输入框（右栏表单骨架：Key、标题两个输入，
+  其余字段由 G5b 提供）。打开管理窗口时后台扫描模板目录，摘要“新增 N · 更新 N · 缺失 N”。
+  app.rs 只改两处调用（navigate / apply_request 现在需要 Window）；assets.rs 注册 16 个新图标并加测试防止遗漏。
+  嵌套 KWin 验收新增 manager（48 项）、mperf（18 项）、mshots 三个会话；seed 新增 manager 与 manager-perf 夹具；driver 新增
+  delete、f1、slash、lbracket、rbracket。
+evidence:
+  changed_files:
+    - crates/searchis-app/src/app.rs
+    - crates/searchis-app/src/assets.rs
+    - crates/searchis-app/src/windows/manager.rs（git mv 为 windows/manager/mod.rs 并重写）
+    - crates/searchis-app/src/windows/manager/mod.rs
+    - crates/searchis-app/src/windows/manager/model.rs
+    - crates/searchis-app/src/windows/manager/keys.rs
+    - crates/searchis-app/src/windows/manager/sidebar.rs
+    - crates/searchis-app/src/windows/manager/list.rs
+    - crates/searchis-app/src/windows/manager/detail.rs
+    - crates/searchis-app/tests/manager_library.rs
+    - tools/acceptance/run.sh
+    - tools/acceptance/README.md
+    - tools/acceptance/src/bin/searchis-accept-driver.rs
+    - tools/acceptance/src/bin/searchis-accept-seed.rs
+    - tools/acceptance/scenarios/manager.sh
+    - tools/acceptance/scenarios/manager-perf.sh
+    - tools/acceptance/scenarios/manager-shots.sh
+    - .specflow/changes/phase11-gpui-wayland/tasks.md（勾选 5.1～5.5）
+    - .specflow/changes/phase11-gpui-wayland/evidence/manager-window-acceptance.txt
+    - .specflow/changes/phase11-gpui-wayland/evidence/manager-window/manager-{sensitive,file-template,text-snippet}-{light,dark}.png
+    - .specflow/changes/phase11-gpui-wayland/handoffs/implementer-mwcz7xkv-1l60g.result.yaml
+  test_results:
+    - "cargo test -p searchis-app：57 单元 + 4 manager_library 集成 + 3 visual_foundation 全部通过（含 model 11、keys 7、mod 3 个新测试，assets 图标完整性测试）"
+    - "cargo test --workspace：全部通过（searchis-core 219 passed / 1 ignored、compat 4、searchis-platform 42 + kglobalaccel_bus 4 + tray_bus 1、searchis-app 如上）"
+    - "cd src-tauri && cargo test：11 passed"
+    - "tools/acceptance/run.sh --only manager（release，嵌套 KWin）：48 passed / 0 failed；证据 evidence/manager-window-acceptance.txt"
+    - "tools/acceptance/run.sh --only mperf（release，10,000 条 + 100 分组）：18 passed / 0 failed；逐键筛选 129 样本 p50=1.37 p95=3.21 p99=4.54 max=6.18 ms（NFR-PERF-02 要求 p95 ≤ 50、p99 ≤ 100）；虚拟列表渲染 11 行/10,000，200 次选择移动后区间随选择滚动（start=190）；常驻内存 343,560 kB"
+    - "回归：tools/acceptance/run.sh --only app：46 passed / 0 failed（修复了本 slice 引入的一处焦点回归，见下）；--only quick：71 passed / 0 failed"
+    - "tools/acceptance/run.sh --only mshots：浅/深各 3 张截图（敏感片段 / 文件模板 / 文本片段选中），与 artifacts/phase11/reference/manager-*-{light,dark}.png 对照：左栏结构、中栏工具栏与行、右栏标题区一致；右栏表单为 G5b 范围"
+    - "对等映射表（契约 34）：groups-language 左栏结构 → model 测试 group_filter/views/…、manager.sh library-loaded/group-filter/view-*、截图；分组树管理（显示与选择）→ model group_tree_flattens…、sidebar 渲染、view_order 测试；类型筛选与列表行 → model type_filter_stacks…、manager.sh type-text/type-file、截图；分组名隐私 → manager.sh probe-no-content/log-no-content（探针与日志无分组名/标签名）。file-templates 回收站生命周期（界面部分）→ manager_library trash_lifecycle_is_reflected_in_the_library（含文件模板移入/恢复/彻底删除/清空）+ manager.sh restore/purge/move/empty；“重新扫描”入口 → manager.sh scan-on-open（按钮同一 rescan 路径）+ 截图。visual-foundation HeaderBar 按钮迁移 → 左栏底部三按钮沿用 G3，app-shell.sh theme-toggle 通过。PRD FR-MGT-01/02/03 → model 测试（视图叠加类型筛选、检索字段范围与敏感正文命中、文件不参与正文匹配、最近使用按 lastUsedAt 降序、排序以 Key 稳定）；FR-TRS/E-10 → trash_outcome 测试 + core 回收站测试。"
+unresolved_issues:
+  - "分组新建/重命名/删除对话框、“+”菜单中的新建 md/xlsx 与导入、拖入导入、右栏编辑表单与文件模板详情均属 G5b（tasks 6.x），本 slice 只提供入口：左栏“+”与子级“+”记录 pending_group_parent 并显示提示“新建分组对话框将随片段编辑一并提供”；列表“+”与 Ctrl+N 打开表单骨架（Key、标题）。"
+  - "E-10 Key 冲突恢复无法在真实数据库上构造：core 的 normalized_key 唯一索引包含软删除记录，回收站与正常列表不可能出现同 Key。冲突处理由 trash_outcome 单元测试（KEY_CONFLICT 文案含 Key 与指引、界面只重新载入不改记录）和 core 的恢复冲突检查覆盖；manager.sh 无法做端到端冲突场景，如需请 reviewer 决定是否接受。"
+  - "NFR-PERF-02 的 mperf 数字是“每次按键的筛选+排序耗时”（探针 manager-visible ms），不含渲染提交；渲染只有约 11 个可见行（虚拟列表），未单独计时。10,000 条正文约 2 KB 时常驻内存约 343 MB（core 列表 + 小写检索副本 + 检索索引 + gpui），未与 NFR 内存条目对照，供 reviewer 判断。"
+  - "嵌套 KWin 没有指针驱动，鼠标点击（左栏、列表行、芯片、按钮、悬停“+”）未在验收中真实点击：对应的键盘等价操作（Ctrl+[ ]、Ctrl+T、Ctrl+1～4、Delete 等）已逐项验收，点击路径靠代码与截图（悬停态除外）覆盖，真实点击属 5.6 实机项。"
+  - "管理窗口键盘清单在 Tauri 版速查表里没有对应条目（Tauri 管理窗口除 Alt+O 外没有键盘快捷键，FR-KDE 全局菜单已删除）；Ctrl+F/T/R/[ ]/1～4、Delete、Ctrl+Shift+Delete、Enter 是本 slice 按“核心操作可只用键盘完成”新定的，已放进 keys::SHORTCUTS，建议 G6 速查表采用并由人确认键位。"
+  - "gpui-base 对话框在退出动画结束（约 250 ms）时把焦点还给打开前的元素：确认后 250 ms 内按 Ctrl+N 打开的表单输入框会被抢走焦点。验收脚本在确认后等待 0.8 s 规避；属框架行为，未在应用层处理。"
+  - "run.sh 的 host/ime-data-untouched 在宿主机真实 fcitx5 正在写自己的 rime userdb 时偶发 FAIL（G4 结果已记录同类现象，非本 slice 行为）；本 slice 的最终取证运行为 0 失败。"
+  - "5.6 实机（浅/深截图与基准对照、真实指针点击、真实 GPU 下滚动与内存）为 pending_human，未勾选。"

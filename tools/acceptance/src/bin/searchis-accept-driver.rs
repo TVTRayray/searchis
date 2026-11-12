@@ -5,8 +5,8 @@
 //!
 //! 指令（每行一条）：
 //!   type <小写字母/数字/空格>   逐键输入
-//!   enter | space | backspace | escape | tab | up | down    单键
-//!   chord <mod>[+<mod>…]+<key>   组合键，如 `chord alt+o`、`chord ctrl+v`、`chord ctrl+enter`、`chord shift+enter`
+//!   enter | space | backspace | escape | tab | up | down | delete | f1    单键
+//!   chord <mod>[+<mod>…]+<key>   组合键，如 `chord alt+o`、`chord ctrl+v`、`chord ctrl+enter`、`chord shift+enter`、`chord ctrl+rbracket`、`chord ctrl+slash`、`chord ctrl+shift+delete`
 //!   ctrl-v                       等同 `chord ctrl+v`（契约 31 的指令名）
 //!   tap-shift                    单独敲一次 Shift（输入法场景的反向对照）
 //!
@@ -30,6 +30,11 @@ const KEY_ESC: u32 = 1;
 const KEY_TAB: u32 = 15;
 const KEY_UP: u32 = 103;
 const KEY_DOWN: u32 = 108;
+const KEY_DELETE: u32 = 111;
+const KEY_F1: u32 = 59;
+const KEY_SLASH: u32 = 53;
+const KEY_LBRACKET: u32 = 26;
+const KEY_RBRACKET: u32 = 27;
 const KEY_LEFTCTRL: u32 = 29;
 const KEY_LEFTSHIFT: u32 = 42;
 const KEY_LEFTALT: u32 = 56;
@@ -109,6 +114,11 @@ fn named_code(name: &str) -> Option<u32> {
         "space" => KEY_SPACE,
         "up" => KEY_UP,
         "down" => KEY_DOWN,
+        "delete" => KEY_DELETE,
+        "f1" => KEY_F1,
+        "slash" => KEY_SLASH,
+        "lbracket" => KEY_LBRACKET,
+        "rbracket" => KEY_RBRACKET,
         _ => return None,
     })
 }
@@ -140,6 +150,8 @@ fn run_line(kb: &mut Keyboard, line: &str) -> Result<(), String> {
         "tab" => kb.tap(KEY_TAB),
         "up" => kb.tap(KEY_UP),
         "down" => kb.tap(KEY_DOWN),
+        "delete" => kb.tap(KEY_DELETE),
+        "f1" => kb.tap(KEY_F1),
         "tap-shift" => kb.tap(KEY_LEFTSHIFT),
         "ctrl-v" => run_line(kb, "chord ctrl+v"),
         "chord" => {

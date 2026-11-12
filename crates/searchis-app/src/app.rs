@@ -416,11 +416,15 @@ fn open_quick_search(cx: &mut App) {
 /// 显示管理窗口：已有窗口时激活（`activate_window`）并按需导航，否则新建。
 fn show_manager(route: Option<ManagerRoute>, cx: &mut App) {
     if let Some((handle, view)) = cx.global::<Shell>().manager.clone()
-        && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
+        && handle
+            .update(cx, |_, window, cx| {
+                window.activate_window();
+                if let Some(route) = route {
+                    view.update(cx, |view, cx| view.navigate(route, window, cx));
+                }
+            })
+            .is_ok()
     {
-        if let Some(route) = route {
-            view.update(cx, |view, cx| view.navigate(route, cx));
-        }
         probe::emit("manager-activated", &[]);
         return;
     }
@@ -440,8 +444,10 @@ fn show_manager(route: Option<ManagerRoute>, cx: &mut App) {
 /// 检索窗口 Ctrl+E / Ctrl+N：显示管理窗口并交给它编辑目标或预填 Key。
 pub fn show_manager_request(request: ManagerRequest, cx: &mut App) {
     show_manager(None, cx);
-    if let Some((_, view)) = cx.global::<Shell>().manager.clone() {
-        view.update(cx, |view, cx| view.apply_request(request, cx));
+    if let Some((handle, view)) = cx.global::<Shell>().manager.clone() {
+        let _ = handle.update(cx, |_, window, cx| {
+            view.update(cx, |view, cx| view.apply_request(request, window, cx));
+        });
     }
 }
 

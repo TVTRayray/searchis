@@ -1,0 +1,25 @@
+task_id: reviewer-mwd5mn1b-f0ubi
+lease_id: lease-mwd5mn1b-kc9wg
+outcome: completed
+summary: >-
+  G5a manager-window 审查通过（pass）。契约 34 对等表逐条有证据；cargo test --workspace 与 src-tauri 通过（一次 platform ipc 偶发失败，复跑通过，非本 slice）；
+  manager 验收 47/48、mperf 17/18，唯一失败是宿主 fcitx5 rime userdb 偶发（已知）。四个待判项：
+  1）343 MB 是管理窗口打开、10k 全载入、软件渲染下的 RSS，不是 NFR-PERF-04（空闲后台进程 ≤150 MB）口径，不判缺陷，但窗口关闭后的空闲 RSS 无证据，须列入收尾实机验收；
+  2）E-10 冲突在真实库中无法构造，单测 + core 覆盖可接受；
+  3）新键位与 PRD/宪法无冲突（作用域为管理窗口，Ctrl+1～4 与快搜 Ctrl+1～9 不同窗口），键位待人确认；
+  4）对话框关闭 250 ms 焦点被框架抢回不构成缺陷，建议 G5b 6.5 显式恢复焦点。实机项标 pending_human。
+evidence:
+  changed_files:
+    - .specflow/changes/phase11-gpui-wayland/reviews/reviewer-mwd5mn1b-f0ubi.md
+    - .specflow/changes/phase11-gpui-wayland/handoffs/reviewer-mwd5mn1b-f0ubi.result.yaml
+  test_results:
+    - "cargo test --workspace：通过（首次一次 searchis-platform ipc::tests::stale_socket_is_replaced 偶发失败，单测连跑 3 次与 --no-fail-fast 全量复跑均通过）"
+    - "cd src-tauri && cargo test：11 passed"
+    - "tools/acceptance/run.sh --only manager：47 passed / 1 failed（host/ime-data-untouched，宿主真实 fcitx5 写 rime userdb）"
+    - "tools/acceptance/run.sh --only mperf --no-build：17 passed / 1 failed（同上）；filter p95=5.75 ms p99=7.73 ms；rss 338336 kB"
+unresolved_issues:
+  - "pending_human：5.6 实机——浅/深截图与基准对照、真实指针点击、真实 GPU 下滚动与内存。"
+  - "收尾验收需补测：10,000 条、管理窗口关闭时的空闲后台进程 RSS 对照 NFR-PERF-04/05（≤150 MB），并确认窗口关闭后管理库副本释放。"
+  - "管理窗口新键位由人最终确认；G6 速查表建议按窗口分组展示。"
+  - "G5b 6.5 统一对话框时显式恢复关闭后的焦点并去掉验收中的 0.8 s 等待。"
+verdict: pass

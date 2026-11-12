@@ -1,0 +1,78 @@
+# G5a manager-window acceptance (nested KWin, release build) — 2026-11-12T11:48:10+08:00
+# command: tools/acceptance/run.sh --only manager --no-build
+acceptance: work dir /tmp/searchis-accept.sSlJMV
+session manager: 18105 ms (kwin exit 0)
+===== results
+PASS manager/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS manager/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS manager/isolation-dbus - private D-Bus session bus
+PASS manager/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS manager/seed - manager fixtures written (groups, tags, pinned, sensitive, md template, 2 trashed)
+PASS manager/startup - resident process ready
+PASS manager/open - manager window opened
+PASS manager/library-loaded - left bar counts: 10 rows, 8 active, 2 trashed, 3 groups, 8 visible
+PASS manager/scan-on-open - template directory scanned when the window opens (no unexpected changes)
+PASS manager/first-selected - first list row selected on load
+PASS manager/key-down - Down moves the selection (cmd=move)
+PASS manager/key-ctrl-jk - Ctrl+J / Ctrl+K move the selection
+PASS manager/search-focus - Ctrl+F focuses the search field
+PASS manager/search-key - search by Key substring: 2 matches
+PASS manager/search-esc-clears - Esc clears the query: back to 8 rows
+PASS manager/search-sensitive-body - body match finds the sensitive snippet (1 row) without showing the body
+PASS manager/view-pinned - Ctrl+2 pinned view: 1 row
+PASS manager/view-recent - Ctrl+3 recent view: 1 used snippet
+PASS manager/type-text - Ctrl+T text filter: 7 text snippets (8 active minus the md template)
+PASS manager/type-file - Ctrl+T file filter: the md template only
+PASS manager/group-filter - stepping to the nested group shows its 2 snippets (group view)
+PASS manager/view-ungrouped - ungrouped view: loose-one, pin-me, pw, weekly template
+PASS manager/view-tag - tag view lists its snippets
+PASS manager/view-trash - Ctrl+4 trash view lists the 2 trashed snippets
+PASS manager/restore - Ctrl+R restores the selected trashed snippet
+PASS manager/restore-reload - library reloaded: 9 active, 1 trashed
+PASS manager/purge-confirm - Delete in trash opens the purge confirmation
+PASS manager/purge-cancel - Esc cancels: nothing purged
+PASS manager/purge-confirmed - Enter confirms: the trashed snippet is permanently deleted
+PASS manager/purge-reload - library reloaded: 9 active, 0 trashed
+PASS manager/move-to-trash - Delete in a normal view moves the selection to the trash
+PASS manager/move-reload - library reloaded: 8 active, 1 trashed
+PASS manager/empty-confirm - Ctrl+Shift+Delete asks to empty the trash, showing the count
+PASS manager/empty-confirmed - Enter confirms: trash emptied
+PASS manager/empty-reload - library reloaded: 0 trashed
+PASS manager/new-form - Ctrl+N opens the new-snippet form on the right
+PASS manager/new-form-focus - focus is in the first input (Key): typing reaches it
+PASS manager/new-form-esc - Esc closes the form and returns to the library
+PASS manager/shortcuts - Ctrl+/ opens the shortcut list
+PASS manager/alt-o - Alt+O in the manager summons the quick search
+PASS manager/alt-o-close - Esc closes the overlay again
+PASS manager/edit-request - Ctrl+E from the quick search: manager receives the edit request and selects the item
+PASS manager/edit-request-kind - request kind=edit
+PASS manager/quit - clean quit (exit status 0)
+PASS manager/probe-no-content - probe output carries no body, title, key, group or tag text
+PASS manager/log-no-content - diagnostic log carries codes only
+PASS manager/stderr-clean - no panics or errors on stderr
+PASS host/ime-data-untouched - user fcitx5/Rime files unchanged
+===== summary: 48 passed, 0 failed, 0 notes, total 18117 ms
+
+# command: tools/acceptance/run.sh --only mperf --no-build
+acceptance: work dir /tmp/searchis-accept.5uG3DI
+session mperf: 17296 ms (kwin exit 0)
+===== results
+PASS mperf/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS mperf/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS mperf/isolation-dbus - private D-Bus session bus
+PASS mperf/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS mperf/seed - 10,000 snippets and 100 groups written
+PASS mperf/library - library of 10,000 rows loaded (100 groups)
+PASS mperf/virtualized - virtual list renders only the visible rows (PROBE 890 manager-list-range start=0 rendered=11 total=10000)
+PASS mperf/filter-samples - ≥ 100 filter samples (got 129)
+PASS mperf/filter-data - keystroke filter pass over 10,000 rows (ms): p50=1.25 p95=3.35 p99=6.31 max=8.61
+PASS mperf/filter-p95 - p95 3.35 ms ≤ 50 (NFR-PERF-02)
+PASS mperf/filter-p99 - p99 6.31 ms ≤ 100 (NFR-PERF-02)
+PASS mperf/type-filter-cycle - 21 type-filter switches (7 full cycles) over 10,000 rows applied
+PASS mperf/back-to-all - type filter back at all: full library visible
+PASS mperf/scroll-moves - 200 selection moves through the list (200 handled)
+PASS mperf/scroll-followed - the visible range followed the selection (start > 0)
+PASS mperf/scroll-virtualized - still only the visible rows after scrolling (PROBE 8905 manager-list-range start=190 rendered=11 total=10000)
+PASS mperf/rss - resident set with 10,000 rows loaded: 339800 kB
+PASS host/ime-data-untouched - user fcitx5/Rime files unchanged
+===== summary: 18 passed, 0 failed, 0 notes, total 17308 ms

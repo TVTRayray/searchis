@@ -10,6 +10,9 @@
 //!   searchis-accept-seed quick <scratch-dir>         检索窗口场景（G4）：文本片段 qhello（正文 hello）
 //!                                                    与 md / xlsx / pdf 文件模板 qmd、qxlsx、qpdf，超限 xlsx qbig
 //!   searchis-accept-seed perf <scratch-dir>          NFR-PERF-06：1 MB md（pmd）与 5,000 单元格 xlsx（pxlsx）
+//!   searchis-accept-seed manager                     管理窗口场景（G5a）：两层分组 运维/nginx、标签、固定、敏感片段 pw、
+//!                                                    md 模板、两条回收站条目（trash-a、trash-b）
+//!   searchis-accept-seed manager-perf                NFR-PERF-02：10,000 条片段（约 2 KB 正文）与 100 个分组
 //!   searchis-accept-seed setting <key> <json>        写入任意设置（如 autoPaste false、exportDir "\"/tmp/x\""）
 //!   searchis-accept-seed usage <key>                 打印条目使用次数（USAGE <n>）
 //!   searchis-accept-seed snippet <key> <content>     新建一条纯文本片段
@@ -21,6 +24,15 @@ use std::path::Path;
 use searchis_core::model::{CreateSnippetInput, GroupCreateInput, TemplateCreateBlankInput, TemplateImportInput};
 use searchis_core::service::SnippetService;
 use searchis_core::storage::Repository;
+
+/// 只用于记录使用次数：不写任何真实剪贴板。
+struct NullClipboard;
+
+impl searchis_core::ports::TextClipboard for NullClipboard {
+    fn write_text(&self, _text: String) -> Result<(), searchis_core::error::AppError> {
+        Ok(())
+    }
+}
 
 fn request_id() -> String {
     uuid::Uuid::new_v4().to_string()
@@ -121,6 +133,113 @@ fn sample(service: &SnippetService) -> Result<(), String> {
     Ok(())
 }
 
+/// G5a 管理窗口夹具。正文里的哨兵串 `body-sentinel-*` 用来证明列表与日志里没有正文。
+fn manager(service: &SnippetService) -> Result<(), String> {
+    let code = |e: searchis_core::error::AppError| e.code.to_string();
+    let group = |name: &str, parent: Option<&str>| {
+        service
+            .group_create(GroupCreateInput {
+                name: name.into(),
+                parent_id: parent.map(Into::into),
+                request_id: request_id(),
+            })
+            .map_err(|e| e.code.to_string())
+    };
+    let ops = group("运维", None)?;
+    let nginx = group("nginx", Some(&ops.id))?;
+    let admin = group("行政", None)?;
+    let mut items = vec![
+        snippet("ngx-reload", "重载 Nginx", "sudo nginx -t && sudo systemctl reload nginx", Some("bash")),
+        snippet("ngx-test", "测试 Nginx 配置", "sudo nginx -t", Some("bash")),
+        snippet("ops-note", "运维备忘", "body-sentinel-ops", None),
+        snippet("adm-addr", "公司地址", "body-sentinel-addr", None),
+        snippet("pin-me", "固定片段", "body-sentinel-pin", None),
+        snippet("loose-one", "未分组片段", "body-sentinel-loose", None),
+        snippet("trash-a", "待删除甲", "body-sentinel-trash-a", None),
+        snippet("trash-b", "待删除乙", "body-sentinel-trash-b", None),
+    ];
+    items[0].group_id = Some(nginx.id.clone());
+    items[0].tags = vec!["web".into()];
+    items[1].group_id = Some(nginx.id.clone());
+    items[1].tags = vec!["web".into(), "ops".into()];
+    items[2].group_id = Some(ops.id.clone());
+    items[3].group_id = Some(admin.id.clone());
+    items[4].pinned = true;
+    let mut secret = snippet("pw", "测试环境令牌", "body-sentinel-secret-token", None);
+    secret.sensitive = true;
+    items.push(secret);
+    for item in items {
+        service.create(item).map_err(code)?;
+    }
+    service
+        .template_create_blank(TemplateCreateBlankInput {
+            kind: "md".into(),
+            title: "周报模板".into(),
+            key: "weekly-report".into(),
+            group_id: None,
+            request_id: request_id(),
+        })
+        .map_err(code)?;
+    // 一条使用过的片段（最近使用视图）。
+    let used = service.list().map_err(code)?.into_iter().find(|s| s.key == "ngx-test").ok_or("ngx-test")?;
+    service
+        .copy(
+            searchis_core::model::CopyInput { id: used.id, operation_id: request_id(), keep_open: false },
+            &NullClipboard,
+        )
+        .map_err(code)?;
+    for key in ["trash-a", "trash-b"] {
+        let item = service.list().map_err(code)?.into_iter().find(|s| s.key == key).ok_or(key)?;
+        service.trash_move(&item.id).map_err(code)?;
+    }
+    Ok(())
+}
+
+/// 10,000 条片段（每条约 2 KB 正文）与 100 个分组（3 层）：NFR-PERF-02 管理窗口复测。
+fn manager_perf(service: &SnippetService) -> Result<(), String> {
+    let code = |e: searchis_core::error::AppError| e.code.to_string();
+    let mut groups = Vec::new();
+    for top in 0..10 {
+        let root = service
+            .group_create(GroupCreateInput {
+                name: format!("g{top}"),
+                parent_id: None,
+                request_id: request_id(),
+            })
+            .map_err(code)?;
+        groups.push(root.id.clone());
+        for mid in 0..3 {
+            let child = service
+                .group_create(GroupCreateInput {
+                    name: format!("g{top}-{mid}"),
+                    parent_id: Some(root.id.clone()),
+                    request_id: request_id(),
+                })
+                .map_err(code)?;
+            groups.push(child.id.clone());
+            for leaf in 0..2 {
+                let grandchild = service
+                    .group_create(GroupCreateInput {
+                        name: format!("g{top}-{mid}-{leaf}"),
+                        parent_id: Some(child.id.clone()),
+                        request_id: request_id(),
+                    })
+                    .map_err(code)?;
+                groups.push(grandchild.id);
+            }
+        }
+    }
+    let filler = "perf lorem ipsum 内容 ".repeat(100);
+    for n in 0..10_000u32 {
+        let mut item = snippet(&format!("perf-{n:05}"), &format!("性能片段 {n}"), &format!("{filler}{n}"), None);
+        item.group_id = (n % 4 != 0).then(|| groups[n as usize % groups.len()].clone());
+        item.tags = vec![format!("tag{}", n % 20)];
+        item.pinned = n % 50 == 0;
+        service.create(item).map_err(code)?;
+    }
+    Ok(())
+}
+
 fn set_json(service: &SnippetService, key: &str, raw: &str) -> Result<(), String> {
     let value: serde_json::Value = serde_json::from_str(raw).map_err(|e| format!("bad json: {e}"))?;
     let current = service.get_settings(false).map_err(|e| e.code.to_string())?;
@@ -205,6 +324,8 @@ fn main() -> std::process::ExitCode {
         Some("onboarded") => set_setting(&service, "onboardingCompletedAt", "2026-11-12T00:00:00Z"),
         Some("sample") => sample(&service),
         Some("quick") => quick(&service, Path::new(args.get(1).map(String::as_str).unwrap_or("."))),
+        Some("manager") => manager(&service),
+        Some("manager-perf") => manager_perf(&service),
         Some("perf") => perf(&service, Path::new(args.get(1).map(String::as_str).unwrap_or("."))),
         Some("setting") => match (args.get(1), args.get(2)) {
             (Some(key), Some(value)) => set_json(&service, key, value),

@@ -1,7 +1,7 @@
 change_id: phase11-gpui-wayland
 state: ready
 created_at: 2026-11-11T03:32:13.145Z
-updated_at: 2026-11-12T03:16:20.585Z
+updated_at: 2026-11-12T06:19:38.818Z
 specs:
   - id: app-architecture
     title: G1 Cargo workspace 与 searchis-core 抽取
@@ -57,7 +57,7 @@ specs:
     qa_report: reviews/reviewer-mwcyvnrn-txy99.md
   - id: manager-window
     title: G5a 管理窗口骨架：左栏、筛选、列表与回收站
-    state: ready
+    state: qa_passed
     depends_on:
       - quick-search
     paths:
@@ -65,10 +65,10 @@ specs:
       - tools/acceptance/**
       - artifacts/phase11/**
     qa_attempts: 0
-    qa_report: null
+    qa_report: reviews/reviewer-mwd5mn1b-f0ubi.md
   - id: snippet-editing
     title: G5b 片段编辑器、文件模板详情与对话框
-    state: todo
+    state: ready
     depends_on:
       - manager-window
     paths:
@@ -316,5 +316,26 @@ history:
   - at: 2026-11-12T03:16:20.585Z
     event: spec_ready
     detail: manager-window
+  - at: 2026-11-12T03:16:35.648Z
+    event: task_dispatched
+    detail: implementer:implementer-mwcz7xkv-1l60g:manager-window:route=implementer
+  - at: 2026-11-12T03:16:35.652Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-12T06:15:58.357Z
+    event: implementation_completed
+    detail: manager-window
+  - at: 2026-11-12T06:15:59.521Z
+    event: task_dispatched
+    detail: reviewer:reviewer-mwd5mn1b-f0ubi:manager-window:route=reviewer
+  - at: 2026-11-12T06:15:59.525Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-12T06:19:38.818Z
+    event: qa_passed
+    detail: manager-window
+  - at: 2026-11-12T06:19:38.818Z
+    event: spec_ready
+    detail: snippet-editing
 labels:
   - migration

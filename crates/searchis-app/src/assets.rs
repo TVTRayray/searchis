@@ -15,6 +15,9 @@ gpui_kit::assets::icon_assets!(ShellIcons, [
     // 检索窗口结果行 Q-A 与底栏（G4）。
     FileText, FileCode, FileSpreadsheet, FileType, Terminal, Database, Braces, StarFill, Lock,
     LayoutGrid, CircleAlert,
+    // 管理窗口左栏、列表与详情（G5a）。
+    Layers, Star, Clock, Folder, FolderOpen, Inbox, ChevronDown, ChevronRight, Plus, Tag, Trash, RotateCcw,
+    RefreshCw, ArrowUpDown, Shield, Close,
 ]);
 
 /// 应用资源源：本应用资源 → 本应用选用的图标 → gpui-kit 组件默认图标。
@@ -114,6 +117,21 @@ mod tests {
         }
         let grain = AppAssets.load(GRAIN_PATH).unwrap().unwrap();
         assert_eq!(&grain[1..4], b"PNG");
+    }
+
+    #[test]
+    fn every_icon_the_windows_use_is_bundled() {
+        use gpui_kit::assets::IconName::*;
+        // 与 windows/ 下所有 `IconName::X` 用法同步；缺失时界面上图标会静默消失。
+        for icon in [
+            Keyboard, SunMoon, Settings, Search, TriangleAlert, Info, Close, FileText, FileCode, FileSpreadsheet,
+            FileType, Terminal, Database, Braces, StarFill, Lock, CircleAlert, Layers, Star, Clock, Folder,
+            FolderOpen, Inbox, ChevronDown, ChevronRight, Plus, Tag, Trash, RotateCcw, RefreshCw, ArrowUpDown,
+            Shield,
+        ] {
+            let path = icon.path();
+            assert!(AppAssets.load(&path).unwrap().is_some(), "missing icon {path}");
+        }
     }
 
     #[test]
