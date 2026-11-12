@@ -32,7 +32,7 @@ Worker 模型：默认 Sonnet 5.5（`herdr.args`）；`wayland-platform`、`app-
 - `<hc from="tNN <name>">...</hc>`：worker 主动报告。它只是信号，内容要自己读（result.yaml、review）。
 - `<hc>tNN <name> is blocked (permission) / hit an error / exited ...</hc>`：hc 的状态通知，按 §6 处理。
 
-Worker 是你的子终端（`die_with_parent`）：你的会话退出，它们也会结束。执行期间不要退出。
+Worker 一律以 `--outlive-parent` 启动：主控会话重启时 worker 继续运行。代价是 worker 报告时用的是启动时的主控地址；主控重启后按 §10 把新地址告诉它。
 
 人的授权：人亲自输入的指令或在 `AskUserQuestion` 中的选择。
 
@@ -81,7 +81,7 @@ W=/home/ray/Projects/CodeRepo/searchis-gpui
 
 ```bash
 P="$(SF prompt $C <T>) 先读 CLAUDE.md、.agent/AGENT.md 与 contracts/NN-<spec>.md。<安全约束> 完成（写好 result.yaml）或卡住时，用 hc send $HC_TERMINAL_ID \"<一句话结果>\" 通知编排者。"
-hc run --bg --name <name> --cwd $W --label specflow=phase11 --label task=<T> -- claude --model <model> "$P"
+hc run --bg --outlive-parent --name <name> --cwd $W --label specflow=phase11 --label task=<T> -- claude --model <model> "$P"
 ```
 
    - 安全约束（每次都写）：不得在真实 KDE 会话注入按键、写真实剪贴板、注册真实全局快捷键；GUI/系统集成验证只走 `tools/acceptance/run.sh`。
@@ -148,6 +148,7 @@ Worker 默认权限模式运行，权限对话框由人在 herdr-app 中该终�
 
 上下文被压缩或重启后：重读本文件 → `SF status $C` → `hc ls`（按 `task=<T>` 标签找 worker）。
 
-- lease 在、worker 终端也活着：`hc read <t>` 看进度，继续等待。
-- lease 在、worker 不在：用同模型新开终端续作（§6 第 4 步），或升级。不要重复 dispatch；lease 过期后 runtime 会回收它。
+- lease 在、worker 终端也活着：`hc read <t>` 看进度，`hc send <t> "编排者地址已变为 $HC_TERMINAL_ID，完成后改向该地址 hc send"`，继续等待。
+- lease 在、worker 不在：用同模型新开终端续作（§6 第 4 步），或升级。
+- lease 已过期（`expires_at` 早于现在）：直接 `SF dispatch` 同一 spec，runtime 会记录 `lease_expired` 并发新任务号；新 worker 的提示里说明旧 worker 的未提交改动仍在 worktree，先盘点再续作，不要重做。
 
