@@ -1,7 +1,7 @@
 change_id: phase11-gpui-wayland
 state: ready
 created_at: 2026-11-11T03:32:13.145Z
-updated_at: 2026-11-11T08:54:18.453Z
+updated_at: 2026-11-12T02:19:07.448Z
 specs:
   - id: app-architecture
     title: G1 Cargo workspace 与 searchis-core 抽取
@@ -32,7 +32,7 @@ specs:
     qa_report: reviews/reviewer-mwbvpqdf-nm7ha.md
   - id: app-shell
     title: G3 gpui-kit 应用外壳、主题与常驻生命周期
-    state: ready
+    state: qa_passed
     depends_on:
       - wayland-platform
     paths:
@@ -42,10 +42,10 @@ specs:
       - Cargo.lock
       - artifacts/phase11/**
     qa_attempts: 0
-    qa_report: null
+    qa_report: reviews/reviewer-mwcx0y17-mgcq9.md
   - id: quick-search
     title: G4 LayerShell 检索窗口与复制/自动粘贴
-    state: todo
+    state: ready
     depends_on:
       - app-shell
     paths:
@@ -260,5 +260,35 @@ history:
   - at: 2026-11-11T08:54:18.453Z
     event: spec_ready
     detail: app-shell
+  - at: 2026-11-11T08:54:32.402Z
+    event: task_dispatched
+    detail: implementer:implementer-mwbvuok1-07399:app-shell:route=implementer
+  - at: 2026-11-11T08:54:32.405Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-12T01:37:34.330Z
+    event: lease_expired
+    detail: lease-mwbvuok1-rht0x:implementer-mwbvuok1-07399
+  - at: 2026-11-12T01:37:34.332Z
+    event: task_dispatched
+    detail: implementer:implementer-mwcvol8c-uzpbi:app-shell:route=implementer
+  - at: 2026-11-12T01:37:34.336Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-12T02:15:09.251Z
+    event: implementation_completed
+    detail: app-shell
+  - at: 2026-11-12T02:15:10.412Z
+    event: task_dispatched
+    detail: reviewer:reviewer-mwcx0y17-mgcq9:app-shell:route=reviewer
+  - at: 2026-11-12T02:15:10.415Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-12T02:19:07.447Z
+    event: qa_passed
+    detail: app-shell
+  - at: 2026-11-12T02:19:07.448Z
+    event: spec_ready
+    detail: quick-search
 labels:
   - migration

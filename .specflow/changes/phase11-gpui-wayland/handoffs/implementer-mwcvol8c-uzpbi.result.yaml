@@ -1,0 +1,112 @@
+task_id: implementer-mwcvol8c-uzpbi
+lease_id: lease-mwcvol8c-q88vx
+outcome: completed
+summary: >-
+  G3 app-shell 完成（续作上一 worker implementer-mwbvuok1-07399 的未提交实现，未推倒重来）。
+  searchis 二进制：命令行（--toggle/-s、--show-search、--show-manager、--new-snippet、--settings、--about、
+  --quit、--background，兼容 Tauri 别名）、IpcServer::bind 单实例与 send_with_retry 转发、QuitMode::Explicit 常驻；
+  启动顺序 日志 → core（数据库失败进入只读错误页，检索窗口提示同一错误，进程不退出）→ 平台层（常驻 Paster、
+  WaylandClipboard、KGlobalAccel 后台注册、托盘、IPC；任一不可用只记录错误码）→ gpui + 首帧主题 → 预热检索；
+  AppCommand 枚举（ToggleQuickSearch/ShowQuickSearch/ShowManager/NewSnippet/OpenSettings(section)/OpenAbout/Quit）
+  统一经 UI 线程 dispatch，ShowManager 激活已有窗口；退出释放托盘、IPC、剪贴板持有者与注入设备。
+  主题：ThemeTokens::{botanical_light, ember_dark} 手工映射 design-tokens.md 并逐行解析文档比对；apply_theme 配置
+  gpui-kit Theme；system 跟随 window_appearance 实时切换；kdeglobals AnimationDurationFactor=0 关闭动效。
+  字体 include_bytes! 注册（Playfair Display / Source Sans 3 / JetBrains Mono，中文回退 Noto CJK）；纸张颗粒层、
+  焦点光环、按钮层级、图标描边 1.5、窗口阴影等样式组件化（style.rs）。管理窗口占位（三栏 + 左栏底部三按钮）、
+  检索窗口占位（LayerShell Overlay + Exclusive，Esc 关闭）。
+  本次续作新增/修正：(1) 键盘可达性——gpui 无默认 Tab 绑定且无焦点时按键只到根节点，管理窗口改为持有并聚焦根焦点，
+  window_root 处理 Tab/Shift+Tab 焦点移动（此前左栏底部按钮无法用键盘操作，验收 theme-toggle 失败）；
+  (2) 跟随系统首帧——gpui 从门户异步取外观，冷启动直接开窗时首帧先浅色约 30 ms 后才切深色；新增 theme::system
+  在启动时并行读一次门户 color-scheme，启动命令等 gpui 外观对齐后再开窗（上限 300 ms），且每次新建窗口前同步外观
+  （无窗口期间的系统外观变化此前不会生效到下一个窗口）；(3) visual-foundation 机械 grep 原有 2 处命中（阴影字段名、
+  注释里的旧按钮栏名），阴影改用 gpui shadow_lg 预设并以 shadow token 重新着色，并把 grep 与“颜色只经 token”
+  写成集成测试；(4) 验收：私有总线门户替身 searchis-accept-portal 驱动系统外观；Tauri 版基准截图脚本与 8 张截图。
+  唤起延迟（release、嵌套 KWin）：首次 335.0 ms，其后 20 次 p95 28.5 ms、最大 35.3 ms。
+evidence:
+  changed_files:
+    - Cargo.lock
+    - crates/searchis-app/Cargo.toml
+    - crates/searchis-app/src/lib.rs
+    - crates/searchis-app/src/main.rs
+    - crates/searchis-app/src/app.rs
+    - crates/searchis-app/src/cli.rs
+    - crates/searchis-app/src/command.rs
+    - crates/searchis-app/src/probe.rs
+    - crates/searchis-app/src/assets.rs
+    - crates/searchis-app/src/style.rs
+    - crates/searchis-app/src/theme/mod.rs
+    - crates/searchis-app/src/theme/tokens.rs
+    - crates/searchis-app/src/theme/motion.rs
+    - crates/searchis-app/src/theme/system.rs
+    - crates/searchis-app/src/windows/mod.rs
+    - crates/searchis-app/src/windows/manager.rs
+    - crates/searchis-app/src/windows/quick_search.rs
+    - crates/searchis-app/tests/visual_foundation.rs
+    - crates/searchis-app/assets/fonts/*.ttf（10 个）与 OFL-*.txt 许可
+    - crates/searchis-app/assets/textures/grain.png
+    - tools/acceptance/Cargo.toml
+    - tools/acceptance/run.sh
+    - tools/acceptance/scenarios/app-shell.sh
+    - tools/acceptance/reference-shots.sh
+    - tools/acceptance/scenarios/reference-shots.sh
+    - tools/acceptance/scenarios/reference-shots.steps.sh
+    - tools/acceptance/src/bin/searchis-accept-driver.rs
+    - tools/acceptance/src/bin/searchis-accept-seed.rs
+    - tools/acceptance/src/bin/searchis-accept-portal.rs
+    - artifacts/phase11/reference/README.md
+    - artifacts/phase11/reference/{manager-text-snippet,manager-file-template,settings,quick-search}-{light,dark}.png
+    - .specflow/changes/phase11-gpui-wayland/tasks.md
+    - .specflow/changes/phase11-gpui-wayland/evidence/app-shell-acceptance.txt
+  test_results:
+    - command: cargo test -p searchis-app
+      result: "pass — unit 21 passed（cli、command、theme 解析/解析配色、token 与 design-tokens.md 逐行一致、形状、颗粒不透明度、motion、门户映射、资源/字体）；tests/visual_foundation 3 passed"
+    - command: cargo clippy -p searchis-app -p searchis-acceptance --all-targets
+      result: "pass — 两个 crate 无告警（仅 searchis-core 既有 deprecated 告警）"
+    - command: cargo test --workspace
+      result: "pass — app 21 + 3、core 207（1 ignored）+ compat 4、platform 42 + 4 + 1"
+    - command: cd src-tauri && cargo test
+      result: "pass — 11 passed（src/、src-tauri/ 无改动）"
+    - command: tools/acceptance/run.sh --keep
+      result: "exit 0 — 95 PASS / 0 FAIL / 2 NOTE（NOTE 为 G2 已提交决策的 unauthorized/*，非本 slice）"
+      duration: "main 8.6 s、kglobalaccel 2.3 s、app 9.6 s"
+      evidence: .specflow/changes/phase11-gpui-wayland/evidence/app-shell-acceptance.txt
+      app_session_checks:
+        - "隔离（嵌套 socket、私有 runtime/D-Bus/XDG）；--background 启动无窗口、socket 0600、启动顺序 platform → theme → ready"
+        - "托盘 Watcher 缺失仍正常启动；--toggle 经 IPC 打开/再次 --toggle 销毁 LayerShell 检索窗口；Esc（fake_input 键盘）关闭"
+        - "唤起延迟：首次 335.0 ms（≤500）；其后 20 次排序 26.1…35.3 ms，p95 28.5 ms（≤100）"
+        - "--show-manager 打开，再次调用 activate 不新建（manager-opened 仅 1 次）；--new-snippet / --about 路由已有窗口（托盘同一命令通道）"
+        - "键盘 Tab×2 + Space 触发左栏底部主题按钮 → ember-dark 并保存 theme=dark"
+        - "xdg_toplevel.close 关闭管理窗口后进程存活，--toggle 仍可唤起；--show-manager 重新创建"
+        - "--quit 转发、退出码 0、socket 删除；无实例时 --quit 不启动新进程"
+        - "保存 dark 后重启：ember-dark 在首个窗口前应用，无浅色"
+        - "跟随系统（门户替身）：暗色桌面首帧 ember-dark；切浅色已开窗口实时切换；无窗口期间切深色后下一个窗口为深色；冷启动直接开窗首帧 ember-dark"
+        - "数据库打不开：管理窗口错误页 DB_OPEN_FAILED，检索窗口同一错误，进程存活；诊断日志不含示例正文"
+    - command: tools/acceptance/reference-shots.sh <Tauri release + 内嵌前端>
+      result: "pass — 浅/深各 4 张（管理窗口文本片段选中、文件模板选中、设置视图、检索窗口），Xvfb + 私有 D-Bus + kwin_x11 + 私有 XDG"
+      notes: >-
+        Tauri 二进制构建在 scratch 目录：前端复制到临时目录借用主 checkout 的 node_modules 执行 vite build；
+        src-tauri 以 TAURI_CONFIG 指向该 dist、--features tauri/custom-protocol、独立 --target-dir 构建（不改 src-tauri）。
+    - command: "grep -rnE \"Blurred|background_effect|blur|glass|Figtree|HeaderBar\" crates/searchis-app/src"
+      result: "无结果（同时由 tests/visual_foundation.rs 持续检查）"
+unresolved_issues:
+  - >-
+    pending_human（tasks 3.9 未勾选）：实机浅/深截图与 artifacts/phase11/reference 对照、真实托盘菜单
+    （含“新建片段”点击）、真实 GPU 下内存与唤起延迟。托盘在自动化中只验证了 Watcher 缺失不阻塞启动；
+    托盘菜单项发出的命令与 --new-snippet 等 IPC 命令走同一 PlatformEvent → AppCommand 通道（G2 tray_bus 已验证菜单 → 事件）。
+  - >-
+    分层说明：theme::system 在 searchis-app 内用 zbus 直接读一次 org.freedesktop.portal.Settings color-scheme
+    （只读、只用于判断冷启动应等待的外观，真实外观仍以 gpui window_appearance 为准；zbus 与 platform 同版本同特性，
+    未新增依赖）。契约禁止本 slice 修改 searchis-platform；如需严格遵守“平台能力只在 platform 层”，可在后续 slice
+    把该读取移入 searchis-platform::capability 或新增 appearance 模块。
+  - >-
+    searchis-app 的 Cargo.toml 使用 edition = "2024"（上一 worker 设定，未沿用 workspace 的 2021），代码已用到
+    let-chains；若要求统一 edition 需另行决定。
+  - >-
+    检索窗口阴影改用 gpui shadow_lg 预设（两层，10/15/-3 与 4/6/-4，以 shadow token 着色），使阴影落在 24px 透明留白内；
+    Tauri 版 --shadow-window 为 0 25px 50px -12px，若按原值会被窗口边界裁切。视觉差异留待 3.9 实机对照。
+  - >-
+    基准截图限制：Xvfb 无合成器时 WebKit 透明检索窗口在键盘输入后不再重绘，故无“输入查询词”截图；检索窗口透明区域
+    在截图中为黑/桌面底，对照时只看内容表面。
+  - >-
+    冷启动外观等待只覆盖启动命令本身；启动后极短时间内（门户应答前）经 IPC 到达的开窗命令仍可能先以默认浅色渲染一帧，
+    随后由外观观察者纠正。

@@ -1,0 +1,24 @@
+task_id: reviewer-mwcx0y17-mgcq9
+lease_id: lease-mwcx0y17-q3z4l
+outcome: completed
+summary: >-
+  app-shell (G3) 审查通过。cargo test --workspace 全绿；tools/acceptance/run.sh 复跑 96 passed / 0 failed / 2 notes，
+  唤起延迟首次 349.7 ms、其后 20 次 p95 36.0 ms；visual-foundation 机械 grep 零命中。
+  implementer 的 unresolved_issues 逐条判断均不违反契约 32/宪法：theme::system 在 app 层只读门户为轻度分层偏离（建议后续迁入 platform）、
+  edition 2024、shadow_lg 阴影、截图限制、启动窗口期极短浅色帧。实机项标 pending_human（tasks 3.9）。
+  另记录 run.sh 既有 ime_listing 在真实 fcitx5 目录变动时偶发静默 exit 1（G2 代码，非本 slice）。
+evidence:
+  changed_files:
+    - .specflow/changes/phase11-gpui-wayland/reviews/reviewer-mwcx0y17-mgcq9.md
+    - .specflow/changes/phase11-gpui-wayland/handoffs/reviewer-mwcx0y17-mgcq9.result.yaml
+  test_results:
+    - command: cargo test --workspace
+      result: "pass — app 21 + 3, core 207 (1 ignored) + 4, platform 42 + 4 + 1"
+    - command: tools/acceptance/run.sh
+      result: "96 passed, 0 failed, 2 notes (exit 0); 2 of 4 runs exited 1 silently from pre-existing ime_listing race, no FAIL lines"
+unresolved_issues:
+  - "pending_human: 实机浅/深截图对照、真实托盘菜单、真实 GPU 内存与延迟（tasks 3.9）"
+  - "low: theme::system 的 zbus 门户读取建议后续 slice 迁入 searchis-platform（AGENT.md §3.2）"
+  - "low: searchis-app edition 2024 与 workspace 2021 不一致，归档前统一或在 design.md 记录"
+  - "info: tools/acceptance/run.sh ime_listing 偶发静默 exit 1（G2 既有）"
+verdict: pass

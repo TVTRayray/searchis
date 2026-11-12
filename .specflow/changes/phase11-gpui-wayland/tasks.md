@@ -27,14 +27,14 @@
 
 ## app-shell: G3 gpui-kit 应用外壳、主题与常驻生命周期
 
-- [ ] 3.1 在隔离显示环境采集 Tauri 版浅/深基准截图到 `artifacts/phase11/reference/`
-- [ ] 3.2 `searchis` 二进制：命令行、IPC 转发、启动顺序、常驻生命周期、数据库错误页
-- [ ] 3.3 应用命令通道接入托盘/IPC/快捷键；管理窗口激活而非重复创建
-- [ ] 3.4 主题模块（token 映射 + 一致性测试）、跟随系统、首帧主题、减少动效
-- [ ] 3.5 字体随包注册、纸张颗粒层、通用样式组件
-- [ ] 3.6 管理窗口与检索窗口占位视图（LayerShell 覆盖层）
-- [ ] 3.7 唤起延迟测量（release、嵌套 KWin，首次 ≤ 500 ms、p95 ≤ 100 ms）
-- [ ] 3.8 `visual-foundation` Delta 机械检查与 token 测试
+- [x] 3.1 在隔离显示环境采集 Tauri 版浅/深基准截图到 `artifacts/phase11/reference/`
+- [x] 3.2 `searchis` 二进制：命令行、IPC 转发、启动顺序、常驻生命周期、数据库错误页
+- [x] 3.3 应用命令通道接入托盘/IPC/快捷键；管理窗口激活而非重复创建
+- [x] 3.4 主题模块（token 映射 + 一致性测试）、跟随系统、首帧主题、减少动效
+- [x] 3.5 字体随包注册、纸张颗粒层、通用样式组件
+- [x] 3.6 管理窗口与检索窗口占位视图（LayerShell 覆盖层）
+- [x] 3.7 唤起延迟测量（release、嵌套 KWin，首次 ≤ 500 ms、p95 ≤ 100 ms）
+- [x] 3.8 `visual-foundation` Delta 机械检查与 token 测试
 - [ ] 3.9 实机：浅/深截图与基准对照、真实托盘菜单、真实 GPU 下内存与延迟
 
 ## quick-search: G4 LayerShell 检索窗口与复制/自动粘贴

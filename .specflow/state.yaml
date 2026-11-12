@@ -2,17 +2,17 @@ runtime_mode: managed
 active_changes:
   - change_id: phase11-gpui-wayland
     state: ready
-    updated_at: 2026-11-11T08:54:18.453Z
+    updated_at: 2026-11-12T02:19:07.448Z
 recent_events:
-  - at: 2026-11-11T08:54:18.453Z
-    event: qa_passed
-    detail: wayland-platform
-    change_id: phase11-gpui-wayland
-  - at: 2026-11-11T08:54:18.453Z
+  - at: 2026-11-12T02:19:07.448Z
     event: spec_ready
+    detail: quick-search
+    change_id: phase11-gpui-wayland
+  - at: 2026-11-12T02:19:07.447Z
+    event: qa_passed
     detail: app-shell
     change_id: phase11-gpui-wayland
-  - at: 2026-11-11T08:50:41.486Z
+  - at: 2026-11-12T02:15:10.415Z
     event: adapter_fallback
     detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
     change_id: phase11-gpui-wayland

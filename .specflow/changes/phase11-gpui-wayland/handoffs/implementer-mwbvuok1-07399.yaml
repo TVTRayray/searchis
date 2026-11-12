@@ -1,0 +1,28 @@
+task_id: implementer-mwbvuok1-07399
+change_id: phase11-gpui-wayland
+role: implementer
+target_spec: app-shell
+adapter: herdr
+lease_id: lease-mwbvuok1-rht0x
+inputs:
+  - proposal.md
+  - tasks.md
+  - specs/app-shell.md
+  - design.md
+  - ux-design.md
+allowed_paths:
+  - crates/searchis-app/**
+  - tools/acceptance/**
+  - Cargo.toml
+  - Cargo.lock
+  - artifacts/phase11/**
+  - .specflow/changes/phase11-gpui-wayland/**
+expected_outputs:
+  - result
+test_commands:
+  - cargo test -p <crate> <scoped test filter>
+  - cargo test --workspace
+  - cd src-tauri && cargo test
+  - tools/acceptance/run.sh
+next_on_success: reviewing
+subagents: forbidden

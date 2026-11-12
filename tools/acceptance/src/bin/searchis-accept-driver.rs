@@ -5,7 +5,7 @@
 //!
 //! 指令（每行一条）：
 //!   type <小写字母/数字/空格>   逐键输入
-//!   enter | space | backspace    单键
+//!   enter | space | backspace | escape | tab    单键
 //!   chord <mod>[+<mod>…]+<key>   组合键，如 `chord alt+o`、`chord ctrl+v`
 //!   ctrl-v                       等同 `chord ctrl+v`（契约 31 的指令名）
 //!   tap-shift                    单独敲一次 Shift（输入法场景的反向对照）
@@ -26,6 +26,8 @@ use wayland_protocols_plasma::fake_input::client::org_kde_kwin_fake_input::OrgKd
 const KEY_ENTER: u32 = 28;
 const KEY_SPACE: u32 = 57;
 const KEY_BACKSPACE: u32 = 14;
+const KEY_ESC: u32 = 1;
+const KEY_TAB: u32 = 15;
 const KEY_LEFTCTRL: u32 = 29;
 const KEY_LEFTSHIFT: u32 = 42;
 const KEY_LEFTALT: u32 = 56;
@@ -120,6 +122,8 @@ fn run_line(kb: &mut Keyboard, line: &str) -> Result<(), String> {
         "enter" => kb.tap(KEY_ENTER),
         "space" => kb.tap(KEY_SPACE),
         "backspace" => kb.tap(KEY_BACKSPACE),
+        "escape" => kb.tap(KEY_ESC),
+        "tab" => kb.tap(KEY_TAB),
         "tap-shift" => kb.tap(KEY_LEFTSHIFT),
         "ctrl-v" => run_line(kb, "chord ctrl+v"),
         "chord" => {

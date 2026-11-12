@@ -10,21 +10,25 @@
 # the private XDG_DATA_HOME. With --ime the user's fcitx5 config and Rime data are
 # COPIED (cp -a) into the temp dir; the originals are only read.
 #
-# Usage: tools/acceptance/run.sh [--ime] [--no-build] [--keep] [--only main|ime|kglobalaccel]
+# Usage: tools/acceptance/run.sh [--ime] [--no-build] [--keep] [--debug-app]
+#                                [--only main|ime|kglobalaccel|app]
+# The app session (G3 app-shell) runs the real `searchis` binary, release build by default
+# (latency targets are defined for release); --debug-app uses the debug build instead.
 # Exit status: 0 when no check failed (NOTE lines are platform observations), 1 otherwise,
 # 2 on missing prerequisites.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
-with_ime=0 build=1 keep=0 only=""
+with_ime=0 build=1 keep=0 only="" app_profile=release
 while (($#)); do
   case "$1" in
     --ime) with_ime=1 ;;
     --no-build) build=0 ;;
     --keep) keep=1 ;;
+    --debug-app) app_profile=debug ;;
     --only) only="$2"; shift ;;
-    -h | --help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,19p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -37,13 +41,25 @@ if ((with_ime)); then
   command -v fcitx5 >/dev/null || { echo "missing prerequisite: fcitx5" >&2; exit 2; }
 fi
 
+want() { [[ -z "$only" || "$only" == "$1" ]]; }
 if ((build)); then
   (cd "$root" && cargo build -q -p searchis-acceptance)
+  if want app; then
+    if [[ "$app_profile" == release ]]; then
+      (cd "$root" && cargo build -q --release -p searchis-app)
+    else
+      (cd "$root" && cargo build -q -p searchis-app)
+    fi
+  fi
 fi
 bin="$root/target/debug"
-for b in searchis-accept-driver searchis-accept-probe; do
+app_bin="$root/target/$app_profile/searchis"
+for b in searchis-accept-driver searchis-accept-probe searchis-accept-seed searchis-accept-portal; do
   [[ -x "$bin/$b" ]] || { echo "missing $bin/$b (run without --no-build)" >&2; exit 2; }
 done
+if want app && [[ ! -x "$app_bin" ]]; then
+  echo "missing $app_bin (run without --no-build)" >&2; exit 2
+fi
 
 work="$(mktemp -d -t searchis-accept.XXXXXX)"
 results="$work/results.txt"
@@ -67,12 +83,14 @@ run_session() {
   chmod 700 "$dir/runtime"
   # Temporary fake_input grants for the probe (the app under test) and the test keyboard.
   local exe
-  for exe in searchis-accept-probe searchis-accept-driver; do
+  for exe in searchis-accept-probe searchis-accept-driver searchis; do
+    local exe_path="$bin/$exe"
+    [[ "$exe" == searchis ]] && exe_path="$app_bin"
     cat >"$dir/data/applications/$exe.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=$exe
-Exec=$bin/$exe
+Exec=$exe_path
 NoDisplay=true
 X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input
 EOF
@@ -90,7 +108,7 @@ EOF
     -u XMODIFIERS -u SESSION_MANAGER -u QT_QPA_PLATFORM -u DBUS_SESSION_BUS_ADDRESS \
     XDG_CONFIG_HOME="$dir/config" XDG_DATA_HOME="$dir/data" XDG_RUNTIME_DIR="$dir/runtime" \
     XDG_SESSION_TYPE=wayland \
-    WORK="$dir" BIN="$bin" ACCEPT_DIR="$here" RESULTS="$results" NESTED_SOCKET="$socket" \
+    WORK="$dir" BIN="$bin" APP_BIN="$app_bin" ACCEPT_DIR="$here" RESULTS="$results" NESTED_SOCKET="$socket" \
     REAL_DBUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-}" \
     timeout 180 dbus-run-session -- \
     kwin_wayland "${kwin_args[@]}" --exit-with-session "$here/scenarios/$scenario" \
@@ -103,7 +121,6 @@ EOF
 }
 
 total_start=$(date +%s%N)
-want() { [[ -z "$only" || "$only" == "$1" ]]; }
 want main && run_session main main.sh --no-global-shortcuts
 if want ime; then
   if ((with_ime)); then
@@ -115,6 +132,8 @@ fi
 # KGlobalAccel lives inside KWin: this session keeps global shortcuts enabled
 # (still private D-Bus + private XDG_CONFIG_HOME, so the user's shortcuts are untouched).
 want kglobalaccel && run_session kglobalaccel kglobalaccel.sh
+# G3 app-shell: the real searchis binary (no global shortcuts; tray watcher absent on purpose).
+want app && run_session app app-shell.sh --no-global-shortcuts
 
 ime_listing >"$work/ime-after.txt"
 if cmp -s "$work/ime-before.txt" "$work/ime-after.txt"; then
