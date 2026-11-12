@@ -5940,6 +5940,7 @@ dependencies = [
  "searchis-core",
  "searchis-platform",
  "serde_json",
+ "umya-spreadsheet",
  "uuid",
  "wayland-client",
  "wayland-protocols-plasma",
@@ -5956,6 +5957,7 @@ dependencies = [
  "searchis-platform",
  "serde_json",
  "tempfile",
+ "uuid",
  "zbus 5.19.0",
 ]
 

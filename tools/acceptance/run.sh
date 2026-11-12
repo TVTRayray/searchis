@@ -11,9 +11,11 @@
 # COPIED (cp -a) into the temp dir; the originals are only read.
 #
 # Usage: tools/acceptance/run.sh [--ime] [--no-build] [--keep] [--debug-app]
-#                                [--only main|ime|kglobalaccel|app]
-# The app session (G3 app-shell) runs the real `searchis` binary, release build by default
+#                                [--only main|ime|kglobalaccel|app|quick|perf|shots]
+# The app session (G3 app-shell), the quick session (G4 quick-search) and the perf session
+# (NFR-PERF-01/06, 100 samples each) run the real `searchis` binary, release build by default
 # (latency targets are defined for release); --debug-app uses the debug build instead.
+# --ime additionally drives the real app's quick search with fcitx5/Rime composition.
 # Exit status: 0 when no check failed (NOTE lines are platform observations), 1 otherwise,
 # 2 on missing prerequisites.
 set -euo pipefail
@@ -28,7 +30,7 @@ while (($#)); do
     --keep) keep=1 ;;
     --debug-app) app_profile=debug ;;
     --only) only="$2"; shift ;;
-    -h | --help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -42,9 +44,10 @@ if ((with_ime)); then
 fi
 
 want() { [[ -z "$only" || "$only" == "$1" ]]; }
+needs_app() { want app || want quick || want perf || [[ "$only" == shots ]] || { want ime && ((with_ime)); }; }
 if ((build)); then
   (cd "$root" && cargo build -q -p searchis-acceptance)
-  if want app; then
+  if needs_app; then
     if [[ "$app_profile" == release ]]; then
       (cd "$root" && cargo build -q --release -p searchis-app)
     else
@@ -57,7 +60,7 @@ app_bin="$root/target/$app_profile/searchis"
 for b in searchis-accept-driver searchis-accept-probe searchis-accept-seed searchis-accept-portal; do
   [[ -x "$bin/$b" ]] || { echo "missing $bin/$b (run without --no-build)" >&2; exit 2; }
 done
-if want app && [[ ! -x "$app_bin" ]]; then
+if needs_app && [[ ! -x "$app_bin" ]]; then
   echo "missing $app_bin (run without --no-build)" >&2; exit 2
 fi
 
@@ -70,14 +73,16 @@ fi
 echo "acceptance: work dir $work"
 
 # Listing (path, size, mtime) of the user's IME data: the nested session must not change it.
+# `|| true`: the real session's fcitx5 may delete a temp file mid-walk (find exits 1), which must not
+# abort the whole run under `set -e` (G3 review finding); the comparison below still reports changes.
 ime_listing() {
-  find "$HOME/.config/fcitx5" "$HOME/.local/share/fcitx5/rime" -printf '%p %s %T@\n' 2>/dev/null | sort
+  { find "$HOME/.config/fcitx5" "$HOME/.local/share/fcitx5/rime" -printf '%p %s %T@\n' 2>/dev/null || true; } | sort
 }
 ime_listing >"$work/ime-before.txt"
 
-# run_session <name> <scenario> [extra kwin args...]
+# run_session <name> <scenario> [extra kwin args...]; SESSION_TIMEOUT overrides the 180 s limit.
 run_session() {
-  local name="$1" scenario="$2"; shift 2
+  local name="$1" scenario="$2" limit="${SESSION_TIMEOUT:-180}"; shift 2
   local dir="$work/$name" socket="searchis-accept-$name-$$" start end status=0
   mkdir -p "$dir/config" "$dir/data/applications" "$dir/runtime"
   chmod 700 "$dir/runtime"
@@ -109,14 +114,14 @@ EOF
     XDG_CONFIG_HOME="$dir/config" XDG_DATA_HOME="$dir/data" XDG_RUNTIME_DIR="$dir/runtime" \
     XDG_SESSION_TYPE=wayland \
     WORK="$dir" BIN="$bin" APP_BIN="$app_bin" ACCEPT_DIR="$here" RESULTS="$results" NESTED_SOCKET="$socket" \
-    REAL_DBUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-}" \
-    timeout 180 dbus-run-session -- \
+    REAL_DBUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-}" SHOTS_DIR="${SHOTS_DIR:-}" \
+    timeout "$limit" dbus-run-session -- \
     kwin_wayland "${kwin_args[@]}" --exit-with-session "$here/scenarios/$scenario" \
     >"$dir/kwin.log" 2>&1 || status=$?
   end=$(date +%s%N)
   echo "session $name: $(((end - start) / 1000000)) ms (kwin exit $status)" | tee -a "$work/timing.txt"
   if ((status == 124)); then
-    echo "FAIL $name/timeout - nested session exceeded 180 s" >>"$results"
+    echo "FAIL $name/timeout - nested session exceeded $limit s" >>"$results"
   fi
 }
 
@@ -134,6 +139,12 @@ fi
 want kglobalaccel && run_session kglobalaccel kglobalaccel.sh
 # G3 app-shell: the real searchis binary (no global shortcuts; tray watcher absent on purpose).
 want app && run_session app app-shell.sh --no-global-shortcuts
+# G4 quick-search: key semantics, paste flow, formatted copy, export, AC-03/04/35.
+want quick && run_session quick quick-search.sh --no-global-shortcuts
+# NFR-PERF-01 / NFR-PERF-06 in release: 100 toggles, 100 md and 100 xlsx formatted copies.
+want perf && SESSION_TIMEOUT=420 run_session perf quick-perf.sh --no-global-shortcuts
+# Evidence screenshots (only with --only shots; SHOTS_DIR selects the output directory).
+[[ "$only" == shots ]] && run_session shots quick-shots.sh --no-global-shortcuts
 
 ime_listing >"$work/ime-after.txt"
 if cmp -s "$work/ime-before.txt" "$work/ime-after.txt"; then
@@ -141,7 +152,8 @@ if cmp -s "$work/ime-before.txt" "$work/ime-after.txt"; then
 else
   # The real session's own fcitx5 may update its Rime user dictionary while the user types;
   # list the changed paths so the cause can be attributed.
-  changed=$(diff "$work/ime-before.txt" "$work/ime-after.txt" | grep -E '^[<>]' | awk '{print $2}' | sort -u | tr '\n' ' ')
+  # diff exits 1 when the listings differ: keep `set -e -o pipefail` from aborting before the summary.
+  changed=$({ diff "$work/ime-before.txt" "$work/ime-after.txt" || true; } | grep -E '^[<>]' | awk '{print $2}' | sort -u | tr '\n' ' ')
   echo "FAIL host/ime-data-untouched - user fcitx5/Rime files changed during the run: $changed" >>"$results"
 fi
 total_end=$(date +%s%N)

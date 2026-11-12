@@ -1,0 +1,145 @@
+task_id: implementer-mwcx6evy-qub0f
+lease_id: lease-mwcx6evy-ornc9
+outcome: completed
+summary: >-
+  G4 quick-search 完成。core 新增 ports::PasteInjector（check_available / inject_ctrl_v）与
+  service/paste_flow.rs 的两个新编排方法 paste_with_injector、template_format_copy_with_injector：
+  写剪贴板并确认 → 实测注入能力（不可用则不关窗、退化 degraded + X11_AUTOMATION_UNAVAILABLE）→
+  回调通知 UI 销毁检索窗口 → 等待 FOCUS_RETURN_DELAY（常量 250 ms）→ inject_ctrl_v → 原子计数；
+  剪贴板失败不注入不计数；同 operationId 幂等；返回 InjectedPasteOutcome（action、injection_error、
+  window_closed、notes）供 UI 提示。旧 paste / template_format_copy（WindowManager 路径）未改动。
+  searchis-app：PasterInjector 把 G2 的 Paster 接到端口（probe → 具体不可用原因）；检索窗口重写为
+  完整视图：输入行（搜索图标、Esc 胶囊、焦点光环）、错误/提示横幅、分组标题（固定片段 · N / 全部结果 · M /
+  匹配片段结果 · N 条）、结果行 Q-A（语言或文件类别图标、固定星标、标题与 Key 匹配高亮、Key · 分组 · N 次、
+  敏感徽标、大写语言/扩展名徽标、Ctrl+N 序号）、无结果状态与“以该查询词为 Key 新建片段”、底栏
+  “Searchis · 展示 N / 总数 M”+ 管理界面按钮 + 随条目类型切换的提示。按键语义在 keys.rs（纯函数）：
+  Esc、↑↓、Ctrl+J/K、Enter、Ctrl+Enter、Ctrl+1～9、Shift+Enter、Ctrl+O、Ctrl+E、Ctrl+N；
+  输入法组合态（输入框有 marked text）一律交给输入法。结果键经 cx.intercept_keystrokes 在按键分派前拦截
+  （gpui-kit 输入框自身绑定 Enter/上下/Esc，单行模式吞掉上下键）。复制类动作在独立线程执行
+  （actions.rs），core 的关闭回调经通道回到 UI 线程销毁窗口；有提示（自动粘贴已关闭、公式转数值、
+  注入不可用）时显示 1100 ms 再关闭，与 Tauri closeWithNotices 一致；导出后窗口保持打开并显示路径；
+  Ctrl+O 成功后关闭且不计数；Ctrl+E / Ctrl+N 关闭检索窗口并把 ManagerRequest（编辑 id / 规范化 Key）
+  交给管理窗口（manager.rs 新增 apply_request，G5 消费）。结果数取设置 maxResultsCount。
+  嵌套 KWin 验收新增 quick 会话（71 项）、perf 会话（各 100 样本）、ime 会话的组字场景、shots 截图会话，
+  全量 run.sh --ime：200 PASS / 1 FAIL（宿主侧 fcitx5 文件守卫，见 unresolved_issues，非本 slice 行为）/ 2 NOTE（G2 已提交的 unauthorized/*）。
+evidence:
+  changed_files:
+    - crates/searchis-core/src/ports.rs
+    - crates/searchis-core/src/service.rs
+    - crates/searchis-core/src/service/paste_flow.rs
+    - crates/searchis-core/src/service/template_actions.rs
+    - crates/searchis-app/Cargo.toml
+    - crates/searchis-app/src/lib.rs
+    - crates/searchis-app/src/app.rs
+    - crates/searchis-app/src/assets.rs
+    - crates/searchis-app/src/style.rs
+    - crates/searchis-app/src/paste.rs
+    - crates/searchis-app/src/windows/manager.rs
+    - crates/searchis-app/src/windows/quick_search/mod.rs（由 windows/quick_search.rs git mv 后重写）
+    - crates/searchis-app/src/windows/quick_search/keys.rs
+    - crates/searchis-app/src/windows/quick_search/row.rs
+    - crates/searchis-app/src/windows/quick_search/actions.rs
+    - Cargo.lock（仅为 searchis-app 增加已在锁中的 uuid、为 searchis-acceptance 增加已在锁中的 umya-spreadsheet；无新包）
+    - tools/acceptance/Cargo.toml
+    - tools/acceptance/README.md
+    - tools/acceptance/lib.sh
+    - tools/acceptance/run.sh
+    - tools/acceptance/scenarios/quick-search.sh
+    - tools/acceptance/scenarios/quick-perf.sh
+    - tools/acceptance/scenarios/quick-shots.sh
+    - tools/acceptance/scenarios/ime.sh
+    - tools/acceptance/src/bin/searchis-accept-driver.rs
+    - tools/acceptance/src/bin/searchis-accept-seed.rs
+    - .specflow/changes/phase11-gpui-wayland/tasks.md（勾选 4.1～4.6；4.7 实机未勾选）
+    - .specflow/changes/phase11-gpui-wayland/evidence/quick-search-acceptance.txt
+    - .specflow/changes/phase11-gpui-wayland/evidence/quick-search/quick-search-{light,dark}{,-file}.png
+  test_results:
+    - command: cargo test -p searchis-core paste_flow
+      result: "pass — 12 passed（时序 clipboard → close-window → ctrl-v、注入不可用不关窗且计数、关窗后注入失败退化、剪贴板失败不注入不计数、autoPaste=false、仅复制不触碰注入端口、operationId 幂等、拒绝文件模板与非法 operationId、模板带格式复制同序、模板失败不计数、模板注入不可用退化、默认 250 ms）"
+    - command: cargo test -p searchis-app
+      result: "pass — unit 36 passed（新增 keys 7：导航、普通键交给输入框、Ctrl+数字、组合态全部交给输入法、文本/文件语义、底栏提示；row 4：高亮字节区间与大小写、文件徽标与类别、语言徽标与图标、分组标题/状态/无结果文案；actions 4：提示与关闭规则、导出提示、动作名无用户数据）；tests/visual_foundation 3 passed"
+    - command: cargo clippy -p searchis-app -p searchis-acceptance -p searchis-core --all-targets
+      result: "pass — 本 slice 新增/修改代码无告警（其余为 searchis-core 既有 deprecated / manual_pattern 等告警）"
+    - command: cargo test --workspace
+      result: "pass — app 36 + 3；core 219 passed / 1 ignored（207 → 219）+ compat 4；platform 42 + 4 + 1"
+    - command: cd src-tauri && cargo test
+      result: "pass — 11 passed（src/、src-tauri/ 无改动；core 只新增 trait/方法，Tauri 路径不变）"
+    - command: tools/acceptance/run.sh --ime
+      result: "exit 1 — 200 PASS / 1 FAIL / 2 NOTE；唯一 FAIL 为 host/ime-data-untouched（真实会话 fcitx5 写自己的 Rime 用户词典，见 unresolved_issues）；main/ime/kglobalaccel/app/quick/perf 六个会话的检查全部 PASS"
+      evidence: .specflow/changes/phase11-gpui-wayland/evidence/quick-search-acceptance.txt
+      quick_session: >-
+        首字符（获得键盘焦点后立即输入 ngx：query 1→2→3、目标窗口一个字符都没收到）；Esc 销毁并把焦点还给 kdialog（只收到之后的 'z'）；
+        ↓/Ctrl+J/↑/Ctrl+K 选择 1→2→1→0；文本/文件两类选中；Enter 文本复制并关闭、剪贴板=hello、计数+1；
+        AC-03 Ctrl+Enter：先 closed by=paste 再注入，kdialog 得到 hello、剪贴板 hello、usage 只 +1；Ctrl+1 同样粘贴到原窗口；
+        AC-35 autoPaste=false：result=copied、提示后关闭、目标窗口为空、仍计数；md 带格式复制 text/html（含 <table>）+ text/plain + text/plain;charset=utf-8；
+        xlsx 提供 XML Spreadsheet / text/html / text/plain（TSV）；pdf 提供 text/uri-list 指向模板文件；均计数一次；
+        50,250 单元格 xlsx → FORMAT_COPY_TOO_LARGE、窗口保留、不计数；Shift+Enter 导出 qxlsx_日期.xlsx、窗口保持打开、计数、第二次 ' (2)' 不覆盖；
+        文本片段上 Shift+Enter / Ctrl+O 无操作；Ctrl+O 经 xdg-open（PATH 替身）打开、关闭、不计数；Ctrl+E → manager-request edit；
+        无结果时 Enter/Ctrl+Enter/Ctrl+1 不写入；Ctrl+N → manager-request new-snippet prefill=true；
+        AC-04（SEARCHIS_ACCEPTANCE_NO_INJECTOR=1）：degraded + X11_AUTOMATION_UNAVAILABLE、窗口内提示后关闭、剪贴板 hello、未发 Ctrl+V、计数 +1；
+        探针输出与诊断日志不含查询词、标题或正文。
+      ime_session: "fcitx5 + Rime（cp -a 副本）：覆盖层内 nihao+空格上屏两个汉字；组字中按 Enter 只上屏原文 nihao、无结果动作且窗口未关；再按 Enter 复制该片段，剪贴板正确"
+      performance: >-
+        release、嵌套 KWin 6.8.1（--virtual）、i7-1360P / 15.3 GiB、内核 7.2.11-arch1-1、常驻热进程，各 100 样本：
+        NFR-PERF-01（切换命令到达 → KWin 交出键盘焦点）p95 65.2 ms、p99 75.6 ms、max 80.5 ms（目标 p95 ≤ 200、p99 ≤ 350）；
+        参考：切换 → 首帧 p95 43.0 ms；
+        NFR-PERF-06（Enter → 剪贴板所有权确认）1 MB md p50 13.5 / p95 21.7 ms，100×50 xlsx p50 18.2 / p95 26.5 ms（目标 p95 ≤ 500）
+    - command: SHOTS_DIR=… tools/acceptance/run.sh --only shots
+      result: "pass — 浅/深各 2 张（空查询的固定片段 + 全部结果；查询 q 选中第二项），对照 artifacts/phase11/reference/quick-search-*.png"
+parity_map:
+  - item: "formatted-copy-export / 快搜窗口按条目类型的按键语义（含底栏随类型切换、组合态不触发）"
+    evidence: "keys.rs 单元测试 7 项；quick 会话 enter-copy、ac03、ctrl-digit、format-*、export、open、edit、new-from-query、text-no-export-open、kind-switch；ime 会话 qs-enter-composing / qs-enter-after-commit"
+  - item: "formatted-copy-export / 快搜结果行显示文件模板（类别图标 + 大写扩展名徽标 + Key · 分组 · 次数）"
+    evidence: "row.rs 单元测试；evidence/quick-search/*.png；对照 Tauri 基准截图"
+  - item: "formatted-copy-export / autoPaste 设置生效（AC-35）"
+    evidence: "core paste_flow auto_paste_setting_off_copies_only_and_flags_disabled；quick/ac35-*"
+  - item: "formatted-copy-export / Markdown、xlsx、其他文件带格式复制"
+    evidence: "quick/format-md-*、format-xlsx-*、format-pdf-*（wl-paste --list-types 与内容读回）"
+  - item: "formatted-copy-export / 带格式复制计数、失败不计数、导出副本"
+    evidence: "core paste_flow 模板用例；quick/format-*-counted、too-large-*、export-*"
+  - item: "groups-language / 快搜结果行 Q-A（图标、标题、Key · 分组 · 次数、徽标、Ctrl+N、高亮）"
+    evidence: "row.rs 单元测试；截图；分组名不参与检索沿用 core 检索（未改动）"
+  - item: "PRD FR-SCH-01～04（检索字段与排序沿用 core；结果数取 maxResultsCount；展示 N / 总数 M；无结果显示并可 Ctrl+N 新建、预填规范化 Key）"
+    evidence: "quick/empty-state、empty-no-write、new-from-query；row.rs status/empty 文案测试"
+  - item: "PRD E-15（敏感片段不显示正文）"
+    evidence: "结果行只渲染 SearchResultItem 的标题、Key、分组、次数与“敏感”徽标，该结构本身不含正文；quick/probe-no-content、log-no-content"
+  - item: "PRD E-16 / AC-12（组字中不执行结果操作）"
+    evidence: "keys::composition_hands_every_key_to_the_input_method；ime/qs-enter-composing"
+  - item: "PRD AC-03 / AC-04"
+    evidence: "quick/ac03-*、quick/ac04-*；core paste_flow 时序与退化用例"
+  - item: "实机：真实 Alt+O、粘贴到 WPS/浏览器/终端、真实 fcitx5、实机浅/深截图"
+    evidence: "pending_human（tasks 4.7）"
+unresolved_issues:
+  - >-
+    首字符的平台边界（需人知悉）：本实现从不在打开时清空或重置查询（每次唤起新建窗口，输入框从空开始，打开后不再写入），
+    验收证明“获得键盘焦点后立即输入”不丢字。但在 KWin 把键盘焦点交给覆盖层（wl_keyboard.enter）之前按下的键，
+    由合成器发给原应用，应用无法拦截：嵌套 KWin 中切换 → 键盘焦点 p95 65 ms，首帧到焦点约 13～49 ms。
+    早期一次验收中脚本在首帧后立即输入，第一个字符因此进入了 kdialog。实机按 Alt+O 后极快输入的体感需在 4.7 实机项中确认。
+  - >-
+    host/ime-data-untouched 在全量运行中 FAIL：变化的是 ~/.local/share/fcitx5/rime/rime_ice.userdb/009810.log，
+    写入者是真实会话的 fcitx5（pid 1009，WAYLAND_DISPLAY=wayland-1，打开着该 userdb，mtime 11:03:41 正在运行期间，用户在别处输入）；
+    嵌套 fcitx5 只使用私有 XDG_DATA_HOME 下的 cp -a 副本且已退出。同时修复了该守卫的两个 harness 问题：
+    ime_listing 的 find 中途失败与 diff 退出码 1 都会在 set -e/pipefail 下让 run.sh 不打印汇总直接 exit 1（G3 review 指出的脆弱点）。
+  - >-
+    AC-04 的验收手段：KWin 6.8.1 不限制 fake_input（G2 needs_decision 仍待定），无法从外部让注入不可用。为此 searchis-app 加了
+    验收接缝 SEARCHIS_ACCEPTANCE_NO_INJECTOR=1，只在 SEARCHIS_ACCEPTANCE_PROBE=1 时生效（paste::injector_disabled_for_acceptance），
+    正常运行无效；产品退化路径另有 core 单元测试覆盖。若不希望发布二进制含此接缝，可改为 G2 决策选项 B（过滤全局对象的代理）。
+  - >-
+    关窗后注入失败或计数失败（窗口已被自动粘贴流程销毁）：无法在原窗口提示，改为记录错误码并在下次唤起检索窗口时以横幅显示该错误；
+    Tauri 版此情况静默退化。若需要系统通知，属后续需求。
+  - >-
+    契约“仅限”范围说明：core 除新增编排方法外，还新增了 ports::PasteInjector trait（编排所需端口，design.md 已列出），并把
+    template_actions 的 live_template / read_template 可见性改为 pub(super) 以便复用（无行为变化）。Cargo.lock 有两行依赖条目变化
+    （无新包），不在 allowed_paths 字面内，属新增依赖的必然结果。
+  - >-
+    与 Tauri 版的差异：FR-PCK-02 的 Tab“展开或收起预览面板”Tauri 版未实现，本实现同样未实现（契约对等对象为 Tauri 行为）；
+    Ctrl+J / Ctrl+K 按 PRD 与契约新增（Tauri 版缺失）。检索窗口背景改为 surface token（Tauri .quick-search-window 为 --color-surface；
+    G3 占位用的是 canvas）。
+  - >-
+    嵌套截图中窗口四周 24px 阴影留白呈一圈不透明色带（G3 起即如此，嵌套 --virtual 后端的透明合成表现），内容表面与基准一致；
+    实机浅/深截图对照仍为 pending_human（tasks 3.9 / 4.7）。
+  - >-
+    NFR-PERF-06 的计时起点是 UI 线程收到按键、派发动作的时刻（gpui 分派开销 < 1 ms 量级，未计入合成器到应用的按键投递），
+    终点是合成器确认剪贴板所有权；PERF-01 终点取键盘焦点（输入框可输入），并同时记录首帧时间。
+  - >-
+    pending_human（tasks 4.7 未勾选）：真实 Alt+O 唤起、粘贴到 WPS / 浏览器 / 终端、真实 fcitx5 组字、实机浅/深截图与焦点交还 250 ms 是否足够。

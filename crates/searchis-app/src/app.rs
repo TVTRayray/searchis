@@ -12,7 +12,7 @@ use async_channel::Receiver;
 use gpui_kit::{AnyWindowHandle, App, Entity, Global, QuitMode};
 use searchis_core::error::AppError;
 use searchis_core::logging::DiagnosticLogger;
-use searchis_core::model::SearchInput;
+use searchis_core::model::{ManagerRequest, SearchInput};
 use searchis_core::service::SnippetService;
 use searchis_core::storage::Repository;
 use searchis_platform::clipboard::WaylandClipboard;
@@ -24,10 +24,11 @@ use searchis_platform::{EventSender, PlatformEvent, event_channel};
 
 use crate::assets::{AppAssets, register_fonts};
 use crate::command::{AppCommand, SettingsSection};
+use crate::paste::{NoClipboard, NoInjector, PasterInjector, injector_disabled_for_acceptance};
 use crate::probe;
 use crate::theme::{self, AppTheme, ThemePreference};
 use crate::windows::manager::{self, ManagerRoute, ManagerWindow};
-use crate::windows::quick_search;
+use crate::windows::quick_search::{self, actions::Ports};
 
 /// core 服务；数据库打不开时 `service` 为 None，界面显示 `startup_error`（沿用 Tauri 版语义）。
 pub struct CoreState {
@@ -66,6 +67,8 @@ pub struct Shell {
     /// 最近一次切换命令到达 UI 线程的时刻，用于唤起延迟测量。
     pub(crate) toggle_requested_at: Option<Instant>,
     pub(crate) quick_search_opens: u32,
+    /// 自动粘贴先销毁了检索窗口、之后注入或计数失败：下次唤起检索窗口时显示。
+    quick_search_notice: Option<AppError>,
 }
 
 impl Global for Shell {}
@@ -77,6 +80,33 @@ impl Shell {
 
     pub fn clipboard(&self) -> Option<&WaylandClipboard> {
         self.platform.clipboard.as_ref()
+    }
+
+    pub(crate) fn set_quick_search_notice(&mut self, error: AppError) {
+        self.quick_search_notice = Some(error);
+    }
+
+    pub(crate) fn take_quick_search_notice(&mut self) -> Option<AppError> {
+        self.quick_search_notice.take()
+    }
+}
+
+/// 检索窗口动作使用的平台端口：剪贴板持有者与常驻注入设备（缺失时用失败替身，退化为仅复制）。
+pub fn paste_ports(cx: &App) -> Ports {
+    let shell = cx.global::<Shell>();
+    let (text, formats): (Arc<dyn searchis_core::ports::TextClipboard>, Arc<dyn searchis_core::ports::FormatClipboard>) =
+        match shell.clipboard() {
+            Some(clipboard) => (Arc::new(clipboard.clone()), Arc::new(clipboard.clone())),
+            None => (Arc::new(NoClipboard), Arc::new(NoClipboard)),
+        };
+    let injector: Arc<dyn searchis_core::ports::PasteInjector> = match shell.paster() {
+        Some(paster) if !injector_disabled_for_acceptance() => Arc::new(PasterInjector(paster.clone())),
+        _ => Arc::new(NoInjector),
+    };
+    Ports {
+        text,
+        formats,
+        injector,
     }
 }
 
@@ -234,6 +264,7 @@ pub fn run(command: Option<AppCommand>, ipc: Option<IpcServer>) {
                 quick_search: None,
                 toggle_requested_at: None,
                 quick_search_opens: 0,
+                quick_search_notice: None,
             });
             spawn_event_loop(receiver, cx);
             // 5. 预热检索服务（检索索引在后台建立好，首次唤起不等待它）。
@@ -403,6 +434,14 @@ fn show_manager(route: Option<ManagerRoute>, cx: &mut App) {
                 .record("manager_open", "WINDOW_OPEN_FAILED");
             probe::emit("manager-open-failed", &[]);
         }
+    }
+}
+
+/// 检索窗口 Ctrl+E / Ctrl+N：显示管理窗口并交给它编辑目标或预填 Key。
+pub fn show_manager_request(request: ManagerRequest, cx: &mut App) {
+    show_manager(None, cx);
+    if let Some((_, view)) = cx.global::<Shell>().manager.clone() {
+        view.update(cx, |view, cx| view.apply_request(request, cx));
     }
 }
 

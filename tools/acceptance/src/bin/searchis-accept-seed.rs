@@ -7,10 +7,18 @@
 //!   searchis-accept-seed onboarded                   标记首次使用向导已完成
 //!   searchis-accept-seed sample                      写入示例分组、文本片段与一个文件模板
 //!   searchis-accept-seed show-theme                  打印已保存的主题偏好
+//!   searchis-accept-seed quick <scratch-dir>         检索窗口场景（G4）：文本片段 qhello（正文 hello）
+//!                                                    与 md / xlsx / pdf 文件模板 qmd、qxlsx、qpdf，超限 xlsx qbig
+//!   searchis-accept-seed perf <scratch-dir>          NFR-PERF-06：1 MB md（pmd）与 5,000 单元格 xlsx（pxlsx）
+//!   searchis-accept-seed setting <key> <json>        写入任意设置（如 autoPaste false、exportDir "\"/tmp/x\""）
+//!   searchis-accept-seed usage <key>                 打印条目使用次数（USAGE <n>）
+//!   searchis-accept-seed snippet <key> <content>     新建一条纯文本片段
 
 use std::sync::Arc;
 
-use searchis_core::model::{CreateSnippetInput, GroupCreateInput, TemplateCreateBlankInput};
+use std::path::Path;
+
+use searchis_core::model::{CreateSnippetInput, GroupCreateInput, TemplateCreateBlankInput, TemplateImportInput};
 use searchis_core::service::SnippetService;
 use searchis_core::storage::Repository;
 
@@ -113,6 +121,82 @@ fn sample(service: &SnippetService) -> Result<(), String> {
     Ok(())
 }
 
+fn set_json(service: &SnippetService, key: &str, raw: &str) -> Result<(), String> {
+    let value: serde_json::Value = serde_json::from_str(raw).map_err(|e| format!("bad json: {e}"))?;
+    let current = service.get_settings(false).map_err(|e| e.code.to_string())?;
+    service
+        .update_settings(key, &value, current.revision)
+        .map_err(|e| format!("{}: {}", e.code, e.message))?;
+    Ok(())
+}
+
+/// 把 scratch 目录中的文件导入为文件模板（Key 由文件名主干得出）。
+fn import(service: &SnippetService, paths: &[std::path::PathBuf]) -> Result<(), String> {
+    let outcome = service
+        .template_import(TemplateImportInput {
+            source_paths: paths.iter().map(|p| p.to_string_lossy().into_owned()).collect(),
+            group_id: None,
+            request_id: request_id(),
+        })
+        .map_err(|e| e.code.to_string())?;
+    if !outcome.rejected.is_empty() {
+        return Err(format!("rejected {} file(s)", outcome.rejected.len()));
+    }
+    Ok(())
+}
+
+fn write_xlsx(path: &Path, rows: u32, cols: u32) -> Result<(), String> {
+    let mut book = umya_spreadsheet::new_file();
+    let sheet = book.sheet_mut(0).map_err(|e| e.to_string())?;
+    for r in 1..=rows {
+        for c in 1..=cols {
+            sheet.cell_mut((c, r)).set_value(format!("r{r}c{c}"));
+        }
+    }
+    umya_spreadsheet::writer::xlsx::write(&book, path).map_err(|e| e.to_string())
+}
+
+fn quick(service: &SnippetService, dir: &Path) -> Result<(), String> {
+    let mut hello = snippet("qhello", "粘贴验收", "hello", None);
+    hello.pinned = false;
+    service.create(hello).map_err(|e| e.code.to_string())?;
+    let md = dir.join("qmd.md");
+    std::fs::write(&md, "# 验收标题\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n- [x] done\n").map_err(|e| e.to_string())?;
+    let xlsx = dir.join("qxlsx.xlsx");
+    write_xlsx(&xlsx, 3, 3)?;
+    let pdf = dir.join("qpdf.pdf");
+    std::fs::write(&pdf, b"%PDF-1.4\n%acceptance\n").map_err(|e| e.to_string())?;
+    // 超过 50,000 单元格：带格式复制必须返回 FORMAT_COPY_TOO_LARGE 且不计数。
+    let big = dir.join("qbig.xlsx");
+    write_xlsx(&big, 250, 201)?;
+    import(service, &[md, xlsx, pdf, big])
+}
+
+fn perf(service: &SnippetService, dir: &Path) -> Result<(), String> {
+    let md = dir.join("pmd.md");
+    let mut text = String::from("# 性能样本\n\n");
+    let mut n = 0;
+    while text.len() < 1_000_000 - 200 {
+        n += 1;
+        text.push_str(&format!("段落 {n}：Searchis **带格式复制** 性能样本，包含 `代码` 与 [链接](https://example.com)。\n\n"));
+    }
+    std::fs::write(&md, text).map_err(|e| e.to_string())?;
+    let xlsx = dir.join("pxlsx.xlsx");
+    write_xlsx(&xlsx, 100, 50)?;
+    import(service, &[md, xlsx])
+}
+
+fn usage(service: &SnippetService, key: &str) -> Result<(), String> {
+    let item = service
+        .list()
+        .map_err(|e| e.code.to_string())?
+        .into_iter()
+        .find(|s| s.key == key && s.deleted_at.is_none())
+        .ok_or_else(|| format!("no item {key}"))?;
+    println!("USAGE {}", item.usage_count);
+    Ok(())
+}
+
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = open().and_then(|service| match args.first().map(String::as_str) {
@@ -120,11 +204,25 @@ fn main() -> std::process::ExitCode {
         // 跳过首次使用向导（基准截图用）。
         Some("onboarded") => set_setting(&service, "onboardingCompletedAt", "2026-11-12T00:00:00Z"),
         Some("sample") => sample(&service),
+        Some("quick") => quick(&service, Path::new(args.get(1).map(String::as_str).unwrap_or("."))),
+        Some("perf") => perf(&service, Path::new(args.get(1).map(String::as_str).unwrap_or("."))),
+        Some("setting") => match (args.get(1), args.get(2)) {
+            (Some(key), Some(value)) => set_json(&service, key, value),
+            _ => Err("usage: setting <key> <json>".into()),
+        },
+        Some("snippet") => match (args.get(1), args.get(2)) {
+            (Some(key), Some(content)) => service
+                .create(snippet(key, key, content, None))
+                .map(drop)
+                .map_err(|e| e.code.to_string()),
+            _ => Err("usage: snippet <key> <content>".into()),
+        },
+        Some("usage") => usage(&service, args.get(1).map(String::as_str).unwrap_or_default()),
         Some("show-theme") => service
             .get_settings(false)
             .map(|s| println!("THEME {}", s.settings.theme))
             .map_err(|e| e.code.to_string()),
-        _ => Err("usage: searchis-accept-seed theme <light|dark|system> | onboarded | sample | show-theme".into()),
+        _ => Err("usage: searchis-accept-seed theme <light|dark|system> | onboarded | sample | show-theme | quick <dir> | perf <dir> | setting <key> <json> | usage <key> | snippet <key> <content>".into()),
     });
     match result {
         Ok(()) => std::process::ExitCode::SUCCESS,

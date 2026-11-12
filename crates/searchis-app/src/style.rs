@@ -216,3 +216,25 @@ pub fn card(cx: &App, child: impl IntoElement) -> AnyElement {
         .child(child)
         .into_any_element()
 }
+
+/// 按键提示胶囊（Tauri 版 `.raycast-kbd`）：等宽 11px、输入框底色、强边框。
+pub fn kbd(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
+    let t = active_tokens(cx);
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .min_w(px(18.))
+        .h(px(20.))
+        .px(px(7.))
+        .font_family(font::MONO)
+        .text_size(px(11.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(t.fg_secondary.hsla())
+        .bg(t.input.hsla())
+        .border_1()
+        .border_color(t.border_strong.hsla())
+        .rounded(px(radius::PILL))
+        .child(text.into())
+}

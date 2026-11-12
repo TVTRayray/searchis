@@ -5,8 +5,8 @@
 //!
 //! 指令（每行一条）：
 //!   type <小写字母/数字/空格>   逐键输入
-//!   enter | space | backspace | escape | tab    单键
-//!   chord <mod>[+<mod>…]+<key>   组合键，如 `chord alt+o`、`chord ctrl+v`
+//!   enter | space | backspace | escape | tab | up | down    单键
+//!   chord <mod>[+<mod>…]+<key>   组合键，如 `chord alt+o`、`chord ctrl+v`、`chord ctrl+enter`、`chord shift+enter`
 //!   ctrl-v                       等同 `chord ctrl+v`（契约 31 的指令名）
 //!   tap-shift                    单独敲一次 Shift（输入法场景的反向对照）
 //!
@@ -28,6 +28,8 @@ const KEY_SPACE: u32 = 57;
 const KEY_BACKSPACE: u32 = 14;
 const KEY_ESC: u32 = 1;
 const KEY_TAB: u32 = 15;
+const KEY_UP: u32 = 103;
+const KEY_DOWN: u32 = 108;
 const KEY_LEFTCTRL: u32 = 29;
 const KEY_LEFTSHIFT: u32 = 42;
 const KEY_LEFTALT: u32 = 56;
@@ -99,6 +101,18 @@ fn letter_code(ch: char) -> Option<u32> {
     }
 }
 
+fn named_code(name: &str) -> Option<u32> {
+    Some(match name {
+        "enter" => KEY_ENTER,
+        "escape" => KEY_ESC,
+        "tab" => KEY_TAB,
+        "space" => KEY_SPACE,
+        "up" => KEY_UP,
+        "down" => KEY_DOWN,
+        _ => return None,
+    })
+}
+
 fn modifier_code(name: &str) -> Option<u32> {
     Some(match name {
         "ctrl" => KEY_LEFTCTRL,
@@ -124,6 +138,8 @@ fn run_line(kb: &mut Keyboard, line: &str) -> Result<(), String> {
         "backspace" => kb.tap(KEY_BACKSPACE),
         "escape" => kb.tap(KEY_ESC),
         "tab" => kb.tap(KEY_TAB),
+        "up" => kb.tap(KEY_UP),
+        "down" => kb.tap(KEY_DOWN),
         "tap-shift" => kb.tap(KEY_LEFTSHIFT),
         "ctrl-v" => run_line(kb, "chord ctrl+v"),
         "chord" => {
@@ -136,7 +152,7 @@ fn run_line(kb: &mut Keyboard, line: &str) -> Result<(), String> {
             let mut chars = key.chars();
             let code = match (chars.next(), chars.next()) {
                 (Some(c), None) => letter_code(c),
-                _ => None,
+                _ => named_code(key),
             }
             .ok_or_else(|| format!("bad key {key}"))?;
             for m in &mods {

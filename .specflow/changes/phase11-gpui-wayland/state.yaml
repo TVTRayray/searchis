@@ -1,7 +1,7 @@
 change_id: phase11-gpui-wayland
 state: ready
 created_at: 2026-11-11T03:32:13.145Z
-updated_at: 2026-11-12T02:19:07.448Z
+updated_at: 2026-11-12T03:16:20.585Z
 specs:
   - id: app-architecture
     title: G1 Cargo workspace 与 searchis-core 抽取
@@ -45,18 +45,19 @@ specs:
     qa_report: reviews/reviewer-mwcx0y17-mgcq9.md
   - id: quick-search
     title: G4 LayerShell 检索窗口与复制/自动粘贴
-    state: ready
+    state: qa_passed
     depends_on:
       - app-shell
     paths:
       - crates/searchis-app/**
       - crates/searchis-core/src/**
       - tools/acceptance/**
+      - Cargo.lock
     qa_attempts: 0
-    qa_report: null
+    qa_report: reviews/reviewer-mwcyvnrn-txy99.md
   - id: manager-window
     title: G5a 管理窗口骨架：左栏、筛选、列表与回收站
-    state: todo
+    state: ready
     depends_on:
       - quick-search
     paths:
@@ -290,5 +291,30 @@ history:
   - at: 2026-11-12T02:19:07.448Z
     event: spec_ready
     detail: quick-search
+  - at: 2026-11-12T02:19:25.535Z
+    event: task_dispatched
+    detail: implementer:implementer-mwcx6evy-qub0f:quick-search:route=implementer
+  - at: 2026-11-12T02:19:25.539Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-12T03:06:47.509Z
+    event: implementation_completed
+    detail: quick-search
+  - at: 2026-11-12T03:06:47.605Z
+    event: spec_paths_added
+    detail: '{"spec":"quick-search","paths":["Cargo.lock"],"reason":"由允许范围内的
+      searchis-app/Cargo.toml 依赖改动自动产生（仅 2 行引用，无新包）；2026-11-12 人工授权，同类以后放行"}'
+  - at: 2026-11-12T03:07:03.062Z
+    event: task_dispatched
+    detail: reviewer:reviewer-mwcyvnrn-txy99:quick-search:route=reviewer
+  - at: 2026-11-12T03:07:03.067Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-12T03:16:20.585Z
+    event: qa_passed
+    detail: quick-search
+  - at: 2026-11-12T03:16:20.585Z
+    event: spec_ready
+    detail: manager-window
 labels:
   - migration

@@ -57,3 +57,18 @@ start_target() {
     >"$1" 2>"$1.err" &
   TARGET_PID=$!
 }
+
+# Quick search (G4): after typing a query of length <len>, wait until the <n>-th
+# "quick-search-query len=<len>" line exists and a "quick-search-results" line follows it
+# (results of superseded intermediate searches are dropped without a probe line).
+# wait_query_results <log> <len> <n> [timeout-seconds=5]
+wait_query_results() {
+  local log="$1" len="$2" n="$3" timeout="${4:-5}" i ql rl
+  for ((i = 0; i < timeout * 100; i++)); do
+    ql=$(grep -nE -- "quick-search-query len=$len\$" "$log" 2>/dev/null | sed -n "${n}p" | cut -d: -f1)
+    rl=$(grep -n -- 'quick-search-results ' "$log" 2>/dev/null | tail -1 | cut -d: -f1)
+    [[ -n "$ql" && -n "$rl" ]] && ((rl > ql)) && return 0
+    sleep 0.01
+  done
+  return 1
+}

@@ -26,7 +26,7 @@ fn check_operation_id(operation_id: &str) -> Result<(), AppError> {
 
 impl SnippetService {
     /// 文件缺失时触发一次目录扫描（让列表收敛），再把错误交给调用方。
-    fn live_template(&self, id: &str) -> Result<(FileRow, PathBuf), AppError> {
+    pub(super) fn live_template(&self, id: &str) -> Result<(FileRow, PathBuf), AppError> {
         let result = self.open_target(id);
         if matches!(&result, Err(error) if error.code == "TEMPLATE_FILE_MISSING") {
             let _ = self.template_scan();
@@ -118,7 +118,7 @@ impl SnippetService {
     }
 }
 
-fn read_template(path: &std::path::Path) -> Result<Vec<u8>, AppError> {
+pub(super) fn read_template(path: &std::path::Path) -> Result<Vec<u8>, AppError> {
     use std::io::Read;
     let file = std::fs::File::open(path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {

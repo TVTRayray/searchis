@@ -49,3 +49,14 @@ pub trait FileOpener: Send + Sync {
     /// 用指定的 `.desktop` 应用打开文件。
     fn launch_desktop(&self, entry: &DesktopEntry, path: &Path) -> Result<(), AppError>;
 }
+
+/// 自动粘贴注入端口（v0.5，PRD FR-PCK-03 / D-21）：只发送固定 `Ctrl + V`，不指定目标窗口——
+/// 检索窗口关闭后焦点由合成器交还给呼出前的应用。
+///
+/// 失败应返回错误码 `X11_AUTOMATION_UNAVAILABLE`；调用方必须退化为仅复制。
+pub trait PasteInjector: Send + Sync {
+    /// 实测注入能力当前是否可用（协议存在且设备可用）；不可用时返回原因。
+    fn check_available(&self) -> Result<(), AppError>;
+    /// 向当前焦点发送一次固定的 `Ctrl + V`。
+    fn inject_ctrl_v(&self) -> Result<(), AppError>;
+}

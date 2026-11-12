@@ -9,6 +9,7 @@ use gpui_kit::{
     WindowOptions, div, px, size,
 };
 use searchis_core::error::AppError;
+use searchis_core::model::ManagerRequest;
 
 use crate::app;
 use crate::command::SettingsSection;
@@ -50,6 +51,8 @@ pub struct ManagerWindow {
     focus: FocusHandle,
     first_frame_reported: bool,
     route: ManagerRoute,
+    /// 检索窗口带来的请求（Ctrl+E 编辑目标 / Ctrl+N 预填 Key），由 G5 的列表与表单消费。
+    request: Option<ManagerRequest>,
     error: Option<AppError>,
     _subscriptions: Vec<Subscription>,
 }
@@ -74,6 +77,7 @@ impl ManagerWindow {
             focus: cx.focus_handle(),
             first_frame_reported: false,
             route,
+            request: None,
             error,
             _subscriptions: subscriptions,
         }
@@ -83,6 +87,25 @@ impl ManagerWindow {
         self.route = route;
         probe::emit("manager-route", &[("route", &route.name())]);
         cx.notify();
+    }
+
+    /// 检索窗口跳转：Ctrl+E 编辑条目（片段库并选中）或 Ctrl+N 以规范化 Key 新建文本片段。
+    pub fn apply_request(&mut self, request: ManagerRequest, cx: &mut Context<Self>) {
+        let (route, kind) = match (&request.edit_id, &request.prefill_key) {
+            (Some(_), _) => (ManagerRoute::Library, "edit"),
+            (None, _) => (ManagerRoute::NewSnippet, "new-snippet"),
+        };
+        probe::emit(
+            "manager-request",
+            &[("kind", &kind), ("prefill", &request.prefill_key.is_some())],
+        );
+        self.request = Some(request);
+        self.navigate(route, cx);
+    }
+
+    /// 尚未处理的检索窗口请求（G5 读取后清空）。
+    pub fn pending_request(&self) -> Option<&ManagerRequest> {
+        self.request.as_ref()
     }
 
     fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {

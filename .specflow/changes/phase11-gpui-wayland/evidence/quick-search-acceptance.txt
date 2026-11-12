@@ -1,0 +1,216 @@
+# tools/acceptance/run.sh --ime (release searchis, nested kwin_wayland --virtual, private D-Bus/XDG) — 2026-11-12T11:04:13+08:00
+# commit base 3fa5373 + G4 working tree
+# host/ime-data-untouched FAIL: the REAL session's fcitx5 (pid 1009, WAYLAND_DISPLAY=wayland-1, real XDG_DATA_HOME) holds rime_ice.userdb open and wrote 009810.log at 11:03:41 while the user typed elsewhere; the nested fcitx5 only uses a cp -a copy under the private XDG_DATA_HOME and had exited.
+acceptance: work dir /tmp/searchis-accept.jf5DEa
+session main: 8719 ms (kwin exit 0)
+session ime: 32387 ms (kwin exit 0)
+session kglobalaccel: 2387 ms (kwin exit 0)
+session app: 10185 ms (kwin exit 0)
+session quick: 30939 ms (kwin exit 0)
+session perf: 40152 ms (kwin exit 0)
+===== results
+PASS main/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS main/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS main/isolation-dbus - private D-Bus session bus
+PASS main/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS main/paster-ready - resident fake_input device created and warmed up at start
+PASS capability/"sessionType" - "sessionType":"wayland"
+PASS capability/"layerShell" - "layerShell":true
+PASS capability/"dataControl" - "dataControl":true
+PASS capability/"fakeInput" - "fakeInput":true
+PASS capability/"fakeInputMethod" - "fakeInputMethod":"paster-probe"
+PASS capability/"plasmaVersion" - "plasmaVersion":"6
+PASS capability/kglobalaccel-reported - kglobalaccel is a real boolean (nested KWin runs with --no-global-shortcuts)
+PASS paste/copy - clipboard write confirmed by compositor
+PASS paste/inject - fixed Ctrl+V reported success
+PASS paste/target-value - target input became 'hello1' (got 'hello1')
+PASS formats/copy - set_formats confirmed
+PASS formats/list-text/html - wl-paste --list-types lists text/html
+PASS formats/list-text/plain - wl-paste --list-types lists text/plain
+PASS formats/list-text/plain;charset=utf-8 - wl-paste --list-types lists text/plain;charset=utf-8
+PASS formats/html-bytes - text/html read back byte-identical
+PASS formats/large-12MiB - 12 MiB text/html read back intact in 11 ms
+PASS takeover/owned-before - Searchis owns the selection
+PASS takeover/cancelled - cancelled event released the source
+PASS takeover/new-owner - clipboard now holds the other client's content
+PASS takeover/old-not-served - old text/html no longer offered
+PASS takeover/owned-after - owns_selection() is false
+PASS ipc/socket-mode - socket is 0600
+PASS ipc/forward-toggle - second process forwarded --toggle, exit 0
+PASS ipc/event-toggle - running instance received ToggleSearch
+PASS ipc/no-second-instance - second app refused to start (exit 4)
+PASS ipc/forward-quit - quit forwarded (exit 0)
+PASS ipc/socket-removed - socket removed after quit
+PASS ipc/no-instance - no instance → exit 2 so the caller starts one (exit 2)
+PASS ipc/stale-left - crashed instance left its socket file
+PASS ipc/stale-recovered - new instance cleaned the stale socket and started
+PASS ipc/forward-after-recover - forward after recovery (exit 0)
+PASS ipc/event-after-recover - recovered instance received ShowManager
+NOTE unauthorized/kwin-does-not-gate - KWin 6.8.1 offers fake_input without a .desktop grant (expected platform fact; degrade path covered by paster unit tests)
+PASS unauthorized/caps-data-control - data-control available to the same executable
+PASS unauthorized/copy-first - clipboard written before any injection attempt
+NOTE unauthorized/injection-accepted - ungranted executable: PASTE ok / PASTER_STATUS Ready
+PASS ime/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS ime/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS ime/isolation-dbus - private D-Bus session bus
+PASS ime/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS ime/paster-ready - app created + warmed its fake_input device while the IME was active
+PASS ime/control - IME commits Chinese before the app starts
+PASS ime/warmup-keeps-mode - after app warm-up 'nihao'+space still commits 你好 (got '你好你好')
+PASS ime/qs-open - quick search overlay focused with fcitx5 running
+PASS ime/qs-ime-active - fcitx5/Rime composes in the overlay: 'nihao'+space committed 2 characters
+PASS ime/qs-enter-composing - Enter during composition: no result action, overlay still open
+PASS ime/qs-committed - the input method committed the raw letters into the query (length 5)
+PASS ime/qs-enter-after-commit - the next Enter (no composition) copies the selected snippet
+PASS ime/qs-clipboard - clipboard holds that snippet
+PASS ime/negative-control - a bare Shift tap switches to English (got 'nihao '), so the warm-up check is discriminating
+PASS kglobalaccel/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS kglobalaccel/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS kglobalaccel/isolation-dbus - private D-Bus session bus
+PASS kglobalaccel/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS kglobalaccel/register - Alt+O registered via zbus
+PASS kglobalaccel/other-component - another component took Ctrl+Alt+K
+PASS kglobalaccel/conflict - changing to Ctrl+Alt+K → SHORTCUT_CONFLICT
+PASS kglobalaccel/kept - Alt+O still effective after the conflict
+PASS kglobalaccel/key-signal - pressing Alt+O (fake_input keyboard) delivered ToggleSearch
+PASS kglobalaccel/invoke-signal - invokeShortcut delivered ToggleSearch
+PASS kglobalaccel/config-private - shortcut persisted only in the private XDG_CONFIG_HOME
+PASS app/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS app/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS app/isolation-dbus - private D-Bus session bus
+PASS app/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS app/portal-stand-in - portal stand-in owns org.freedesktop.portal.Desktop
+PASS app/seed - sample data written to the private XDG_DATA_HOME
+PASS app/startup - resident process reached ready (--background, no window)
+PASS app/no-window-at-start - --background opens no window
+PASS app/ipc-socket - single-instance socket created (0600)
+PASS app/startup-order - log → core → platform → gpui theme → ready (platform-started before theme before ready)
+PASS app/tray-unavailable-startup - no StatusNotifierWatcher on the bus and the app still started
+PASS app/theme-default - default preference system resolves to botanical-light (nested KWin has no dark portal)
+PASS app/toggle-forward - --toggle forwarded through IPC (exit 0)
+PASS app/toggle-open - quick search layer-shell window opened and rendered its first frame
+PASS app/toggle-close - second --toggle destroys the quick search window
+PASS app/escape-closes - Esc inside the exclusive-keyboard overlay closes it
+PASS app/latency-first - first toggle to first frame 453.9 ms (≤ 500)
+PASS app/latency-samples - 20 subsequent toggles measured (got 20)
+PASS app/latency-data - first=453.9 ms; subsequent (sorted) ms: 30.2 30.6 30.8 30.9 30.9 31.6 31.6 32.1 32.4 32.7 32.8 33.4 33.7 33.9 34.2 34.8 35.3 35.7 38.9 39.1 
+PASS app/latency-p95 - subsequent toggles p95 38.9 ms, max 39.1 ms (p95 ≤ 100)
+PASS app/manager-open - --show-manager opens the manager toplevel
+PASS app/manager-activate - second --show-manager activates the existing window
+PASS app/manager-single - still exactly one manager window created
+PASS app/new-snippet-route - --new-snippet (tray 'new snippet' command) routes the existing manager to the new-snippet form
+PASS app/about-route - --about routes to settings/about
+PASS app/theme-toggle - left-sidebar theme button switches to ember-dark
+PASS app/theme-persisted - toggle saved theme=dark in settings
+PASS app/manager-close - manager closed through xdg_toplevel.close
+PASS app/alive-after-close - process still running after the manager window closed
+PASS app/toggle-after-close - --toggle still opens the quick search after the manager closed
+PASS app/manager-reopen - --show-manager creates a new manager after the old one was destroyed
+PASS app/quit-forward - --quit forwarded (exit 0)
+PASS app/quit-exit - process exited with status 0 after --quit (got 0)
+PASS app/quit-socket - IPC socket removed on quit
+PASS app/quit-no-instance - --quit with no running instance exits 0 without starting one
+PASS app/first-frame-dark - restart with saved dark: ember-dark applied before the first window
+PASS app/system-first-frame - system preference + dark desktop: manager first frame is ember-dark
+PASS app/system-live-light - desktop switches to light: open windows switch to botanical-light live
+PASS app/system-live-quick-search - quick search opened afterwards uses botanical-light
+PASS app/system-no-window-change - desktop switched while no window was open: next window opens ember-dark
+PASS app/system-cold-start - cold start with dark desktop: manager first frame is ember-dark
+PASS app/db-error-page - manager shows the database error page (DB_OPEN_FAILED)
+PASS app/db-error-quick-search - quick search shows the same error
+PASS app/db-error-alive - process keeps running with the database unavailable
+PASS app/log-no-content - diagnostic log contains no sample text (codes only)
+PASS quick/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS quick/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS quick/isolation-dbus - private D-Bus session bus
+PASS quick/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS quick/seed - sample + quick-search fixtures written to the private XDG_DATA_HOME ()
+PASS quick/startup - resident process ready
+PASS quick/first-character - typing as soon as the overlay has focus: query length 3, nothing lost
+PASS quick/first-character-order - query grew 1 → 2 → 3 (no reset after the window opened)
+PASS quick/escape-closes - Esc destroys the overlay
+PASS quick/escape-returns-focus - focus returned to the previous window: it received only 'z' (got 'z')
+PASS quick/arrow-down - Down moves the selection to index 1
+PASS quick/ctrl-j-k - Down, Ctrl+J, Up, Ctrl+K select 1 → 2 → 1 → 0
+PASS quick/kind-switch - moving over text and file items reports both kinds (footer hints follow the kind)
+PASS quick/enter-copy - Enter on a text snippet: copied (action=copy-text result=copied usage=1 code= ms=1.4)
+PASS quick/enter-closes - window closed after the copy
+PASS quick/enter-clipboard - clipboard holds the snippet text
+PASS quick/enter-counted - usage count +1 (0 → 1)
+PASS quick/ac03-pasted - Ctrl+Enter: result=pasted (action=paste-text result=pasted usage=2 code= ms=252.1)
+PASS quick/ac03-closed-before-paste - overlay destroyed by the paste flow before injecting
+PASS quick/ac03-target - previous window's input received 'hello' (got 'hello')
+PASS quick/ac03-clipboard - clipboard is 'hello'
+PASS quick/ac03-counted-once - usageCount increased by exactly 1 (1 → 2)
+PASS quick/ctrl-digit - Ctrl+1 on a text snippet pastes row 1 (action=paste-text result=pasted usage=3 code= ms=251.4)
+PASS quick/ctrl-digit-target - previous window received 'hello' (got 'hello')
+PASS quick/ac35-copied - autoPaste=false: Ctrl+Enter only copies (action=paste-text result=copied usage=4 code= ms=1.1)
+PASS quick/ac35-notice - notice “自动粘贴已在设置中关闭” shown before closing
+PASS quick/ac35-closes - window closes after the notice
+PASS quick/ac35-no-ctrl-v - no Ctrl+V was sent: previous window stayed empty (got '')
+PASS quick/ac35-counted - copy still counted (3 → 4)
+PASS quick/format-md - Enter on the md template: formatted copy (action=format-copy result=copied usage=1 code= ms=1.4)
+PASS quick/format-md-counted - counted once (0 → 1)
+PASS quick/format-md-text/html - md offers text/html
+PASS quick/format-md-text/plain - md offers text/plain
+PASS quick/format-md-text/plain;charset=utf-8 - md offers text/plain;charset=utf-8
+PASS quick/format-md-html - md text/html is the converted table (contains <table>)
+PASS quick/format-xlsx - Enter on the xlsx template: formatted copy (action=format-copy result=copied usage=1 code= ms=2.9)
+PASS quick/format-xlsx-counted - counted once (0 → 1)
+PASS quick/format-xlsx-XML Spreadsheet - xlsx offers XML Spreadsheet
+PASS quick/format-xlsx-text/html - xlsx offers text/html
+PASS quick/format-xlsx-text/plain - xlsx offers text/plain
+PASS quick/format-xlsx-tsv - xlsx text/plain is the TSV grid
+PASS quick/format-pdf - Enter on the pdf template: formatted copy (action=format-copy result=copied usage=1 code= ms=1.6)
+PASS quick/format-pdf-counted - counted once (0 → 1)
+PASS quick/format-pdf-uri - other file offers text/uri-list
+PASS quick/format-pdf-path - text/uri-list points at the template file
+PASS quick/too-large - xlsx over 50,000 cells: FORMAT_COPY_TOO_LARGE (action=format-copy result=error code=FORMAT_COPY_TOO_LARGE ms=142.4)
+PASS quick/too-large-stays - window stays open with the error
+PASS quick/too-large-not-counted - usage unchanged (0 → 0)
+PASS quick/export - Shift+Enter exports (action=export result=exported counted=true ms=1.0)
+PASS quick/export-stays-open - window stays open showing the path
+PASS quick/export-file - export directory has qxlsx_2026-11-12.xlsx
+PASS quick/export-counted - export counted once (1 → 2)
+PASS quick/export-no-overwrite - second export gets ' (2)' and does not overwrite
+PASS quick/text-no-export-open - Shift+Enter and Ctrl+O do nothing on a text snippet
+PASS quick/open - Ctrl+O opens with the default application (action=open result=opened ms=25.6)
+PASS quick/open-xdg - xdg-open called once with one argument
+PASS quick/open-closes - window closed after opening
+PASS quick/open-not-counted - open is not counted (1 → 1)
+PASS quick/edit - Ctrl+E closes the overlay and asks the manager to edit the item
+PASS quick/empty-state - no results for an unknown query (empty state with the create action)
+PASS quick/empty-no-write - Enter / Ctrl+Enter / Ctrl+1 do nothing without results
+PASS quick/new-from-query - Ctrl+N opens the manager's new-snippet form with the normalized key prefilled
+PASS quick/ac04-degraded - Ctrl+Enter without injector: degraded X11_AUTOMATION_UNAVAILABLE (action=paste-text result=degraded usage=5 code=X11_AUTOMATION_UNAVAILABLE ms=1.6)
+PASS quick/ac04-notice - capability notice shown in the overlay, then it closes
+PASS quick/ac04-clipboard - text written to the clipboard
+PASS quick/ac04-no-ctrl-v - no Ctrl+V sent (previous window empty, got '')
+PASS quick/ac04-counted - usage +1 (4 → 5)
+PASS quick/focus-after-frame-data - toggle→first frame vs toggle→keyboard focus, gap per open (ms): 48.9 20.0 12.7 18.4 20.0 22.0 21.9 18.1 17.7 17.9 17.8 19.6 18.3 14.6 18.2 
+PASS quick/probe-no-content - probe output never contains queries or snippet text
+PASS quick/log-no-content - diagnostic log contains codes only (no query, title or content)
+PASS perf/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS perf/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS perf/isolation-dbus - private D-Bus session bus
+PASS perf/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS perf/seed - 1 MB md and 5,000-cell xlsx fixtures imported
+PASS perf/fixture-sizes - md ≥ 0.99 MB, xlsx 100×50 cells
+PASS perf/startup - resident process ready
+PASS perf/data - host: 7.2.11-arch1-1; 13th Gen Intel(R) Core(TM) i7-1360P; 15.3 GiB RAM
+PASS perf/data - kwin: kwin 6.8.1 (nested --virtual backend); warm process (resident, first open excluded for PERF-01)
+PASS perf/data - PERF-01 (toggle→keyboard focus) samples=100 p95=65.2 p99=75.6 max=80.5 (ms; target p95 ≤ 200, p99 ≤ 350)
+PASS perf/data - PERF-01 (toggle→first frame, reference) p95=43.0 p99=59.6 (ms)
+PASS perf/data - PERF-06 md samples=100 p50=13.5 p95=21.7 max=34.6 (ms; target p95 ≤ 500)
+PASS perf/data - PERF-06 xlsx samples=100 p50=18.2 p95=26.5 max=33.3 (ms; target p95 ≤ 500)
+PASS perf/01-samples - PERF-01 measured 100 warm toggles (≥ 100)
+PASS perf/01-p95 - PERF-01 p95 65.2 ms ≤ 200
+PASS perf/01-p99 - PERF-01 p99 75.6 ms ≤ 350
+PASS perf/06-no-errors - no formatted copy failed (0 errors)
+PASS perf/06-md-samples - PERF-06 md 100 samples
+PASS perf/06-md-p95 - PERF-06 md p95 21.7 ms ≤ 500
+PASS perf/06-xlsx-samples - PERF-06 xlsx 100 samples
+PASS perf/06-xlsx-p95 - PERF-06 xlsx p95 26.5 ms ≤ 500
+FAIL host/ime-data-untouched - user fcitx5/Rime files changed during the run: /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/009810.log 
+===== summary: 200 passed, 1 failed, 2 notes, total 124914 ms
+work dir kept for inspection: /tmp/searchis-accept.jf5DEa

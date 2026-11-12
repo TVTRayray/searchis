@@ -1,0 +1,24 @@
+task_id: reviewer-mwcyvnrn-txy99
+lease_id: lease-mwcyvnrn-jhtwr
+outcome: completed
+summary: >-
+  G4 quick-search 审查通过。cargo test --workspace 与 src-tauri 测试全绿；run.sh --ime 复跑 200 PASS / 1 FAIL / 2 NOTE，
+  与 implementer 一致。三个重点问题：1) SEARCHIS_ACCEPTANCE_NO_INJECTOR 接缝只能让注入不可用、双环境变量门控、不发按键，
+  不违反宪法 §4/§5 与合同，接受；2) 关窗后注入/计数失败改为下次唤起横幅，不报告成功、记录错误码，符合规格；
+  3) host/ime-data-untouched 确为宿主噪声（变化路径 rime_ice.userdb/009819.log，由真实会话 fcitx5 pid 1009 以写模式持有）。
+  对等映射表逐条通过，4.7 实机项标 pending_human。
+evidence:
+  changed_files:
+    - .specflow/changes/phase11-gpui-wayland/reviews/reviewer-mwcyvnrn-txy99.md
+    - .specflow/changes/phase11-gpui-wayland/handoffs/reviewer-mwcyvnrn-txy99.result.yaml
+  test_results:
+    - command: cargo test --workspace
+      result: "pass — app 36+3；core 219 passed/1 ignored + compat 4；platform 42+4+1"
+    - command: cd src-tauri && cargo test
+      result: "pass — 11 passed"
+    - command: tools/acceptance/run.sh --ime
+      result: "exit 1 — 200 PASS / 1 FAIL（host/ime-data-untouched，宿主噪声）/ 2 NOTE；quick/ime/perf/app/main/kglobalaccel 全部检查 PASS"
+unresolved_issues:
+  - "pending_human（tasks 4.7）：真实 Alt+O、粘贴到 WPS/浏览器/终端、真实 fcitx5、实机浅/深截图、焦点交还 250 ms 是否足够、KWin 交出键盘焦点前的按键归属"
+  - "建议（非阻塞）：host/ime-data-untouched 守卫排除真实 fcitx5 持有的 *.userdb/；G7 评估是否收紧验收接缝 SEARCHIS_ACCEPTANCE_NO_INJECTOR 的编译范围"
+verdict: pass

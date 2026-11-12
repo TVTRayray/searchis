@@ -13,8 +13,10 @@ use crate::{
 };
 
 mod backup;
+mod paste_flow;
 mod template_actions;
 mod templates;
+pub use paste_flow::{InjectedPasteOutcome, FOCUS_RETURN_DELAY};
 pub use templates::TemplateFs;
 
 pub struct SnippetService {

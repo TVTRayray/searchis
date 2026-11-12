@@ -113,6 +113,7 @@ Worker 默认权限模式运行，权限对话框由人在 herdr-app 中该终�
 2. **导入前检查**（任一项不通过就不导入，升级）：
    - result 里的 `task_id`、`lease_id` 与任务包一致。
    - implementer：`git status --porcelain --untracked-files=all` 列出的所有改动路径都匹配任务包 `allowed_paths`（`$D/**`、`.specflow/state.yaml` 总是允许）。`target/` 应被 `.gitignore` 忽略；出现时升级而不是删除。越界但合同明确要求时，问人是否 `add-path`（有活动 lease 时 add-path 会被拒，先导入再补）。
+     - 长期授权（2026-11-12）：`Cargo.lock` 的变化如果只是允许范围内 `Cargo.toml` 改动带来的依赖引用增减（无新包、无版本变化，用 `git diff Cargo.lock` 确认），直接放行：先导入，再 `add-path <spec> --path Cargo.lock`，并在提交正文注明。引入新包或改版本时仍先问人。
    - reviewer：`$D/reviews/<T>.md` 已填写（Verdict、Findings、Design Conformance 逐条有结果，实机项标 `pending_human`）；reviewer 不得改动 `$D/**` 以外的文件。
 3. 导入：`SF import-result $C <T> $D/handoffs/<T>.result.yaml`。
 4. 清理：**只在第 3 步 import 成功后**执行 `hc kill <t>; hc rm <t>`（用 `&&` 串联在 import 之后）。import 被拒时保留终端，用 `hc send` 让同一个 worker 按拒绝原因补全。

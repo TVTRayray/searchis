@@ -12,6 +12,9 @@ const GRAIN_PNG: &[u8] = include_bytes!("../assets/textures/grain.png");
 
 gpui_kit::assets::icon_assets!(ShellIcons, [
     Keyboard, Moon, Settings, Sun, SunMoon, Search, TriangleAlert, Info, X,
+    // 检索窗口结果行 Q-A 与底栏（G4）。
+    FileText, FileCode, FileSpreadsheet, FileType, Terminal, Database, Braces, StarFill, Lock,
+    LayoutGrid, CircleAlert,
 ]);
 
 /// 应用资源源：本应用资源 → 本应用选用的图标 → gpui-kit 组件默认图标。
