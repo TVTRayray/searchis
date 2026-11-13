@@ -1,8 +1,8 @@
 # Searchis agent workflow
 
-- Target: Arch Linux + KDE Plasma 6 **Wayland**; runtime Rust + gpui-kit (PRD v0.5). Code lives in the root Cargo workspace `crates/` (`searchis-core`, `searchis-platform`, `searchis-app`). During change `phase11-gpui-wayland`, `src/` (React) and `src-tauri/` are reference-only.
-- For Rust logic, run the smallest relevant `cargo test -p <crate> <filter>` first, then `cargo test --workspace`. While `src-tauri/` exists it must keep passing `cd src-tauri && cargo test`.
-- System-integration acceptance runs only in a private D-Bus + nested headless `kwin_wayland --virtual` with its own `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and Wayland socket (`tools/acceptance/`; patterns in `spike/gpui-wayland/run-*.sh`). Never run it against the real session.
+- Target: Arch Linux + KDE Plasma 6 **Wayland**; runtime Rust + gpui-kit (PRD v0.5). Code lives in the root Cargo workspace `crates/` (`searchis-core`, `searchis-platform`, `searchis-app`).
+- For Rust logic, run the smallest relevant `cargo test -p <crate> <filter>` first, then `cargo test --workspace`.
+- System-integration acceptance runs only in a private D-Bus + nested headless `kwin_wayland --virtual` with its own `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and Wayland socket (`tools/acceptance/`). Never run it against the real session.
 - Do not automate the KDE global shortcut, clipboard writes, auto-paste, or real foreground-window input in the real session unless explicitly requested.
 
 ## SpecFlow workflow

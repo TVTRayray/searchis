@@ -29,7 +29,7 @@ execution:
   # The change folder (.specflow/changes/<id>/**) is always appended.
   # Searchis: every spec sets its own scope with --path (copied from its contract);
   # this default only applies to specs added without --path.
-  # Phase 11 (2026-11-11, PRD v0.5): Rust + gpui-kit workspace replaces src/ + src-tauri/.
+  # Phase 11 (2026-11-11, PRD v0.5): Rust + gpui-kit workspace replaced src/ + src-tauri/ (deleted by tauri-retirement / G7).
   implementer_paths:
     - crates/**
     - tools/**
@@ -42,7 +42,6 @@ quality:
   test_commands:
     - cargo test -p <crate> <scoped test filter>  # smallest relevant check first
     - cargo test --workspace
-    - cd src-tauri && cargo test  # regression guard until the tauri-retirement slice deletes src-tauri/
     - tools/acceptance/run.sh  # private D-Bus + nested kwin_wayland --virtual; available once wayland-platform passes; never on the real session
   auto_repair:
     enabled: true

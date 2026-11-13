@@ -14,7 +14,7 @@
 
 ## 额外禁止事项
 
-- 修改业务代码：`crates/`、`tools/`、`src/`、`src-tauri/`、`e2e/`、`Cargo.*`、`package*.json` 等。
+- 修改业务代码：`crates/`、`tools/`、`packaging/`、`Cargo.*` 等。
 - 修改规划工件时，范围还包括 `$D/contracts/` 与 `docs/prds/`。
 - 在真实会话中自动化 KDE 全局快捷键、写真实剪贴板、自动粘贴、真实前台窗口输入。系统集成验收只用 `tools/acceptance/run.sh`（私有 D-Bus + 嵌套 `kwin_wayland --virtual`）。
 - 编辑 `.spec-workflow/`，或改用其他位置的 SpecFlow CLI（`spec-workflow`、`spec-workflow-searchis` 检出）。
@@ -35,7 +35,6 @@
 
 - `cargo test --workspace`
 - `tools/acceptance/run.sh`（隔离环境；绝不对真实会话运行）
-- `src-tauri/` 在 tauri-retirement（G7）完成前仍需 `cd src-tauri && cargo test` 通过；G7 删除后去掉这一项。
 
 ## Git 提交策略（每个 spec QA 通过后提交一次）
 

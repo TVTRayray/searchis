@@ -2,7 +2,7 @@
 
 > 适用范围：本仓库的 spec-first 开发流程（2026-10-15 起采用 SpecFlow，见 §8～§11）  
 > 需求真理源：`docs/prds/prd.md`  
-> UI 交互基线：仓库根目录 `src/`（原 `front-baseline/` 已并入仓库根目录）
+> UI 交互基线：`docs/prds/` 与 `artifacts/phase11/reference/` 基准截图
 
 ## 1. 项目上下文
 
@@ -14,7 +14,6 @@
 - 内容边界（PRD v0.4）：条目分为文本片段（UTF-8 纯文本，可带语言标记）与文件模板（任意文件，明文存放在 `<应用数据目录>/templates/`）。不内置富文本/Markdown/表格编辑器，不在界面中渲染 Markdown 或预览文件内容；Markdown 只在带格式复制时转换为剪贴板 HTML。
 - 交付形式：只交付可执行文件，不交付 PKGBUILD、安装包或应用内自动更新。
 - 当前技术基线（v0.5）：Rust + gpui-kit（版本锁定在根 `Cargo.toml`）+ SQLite；为满足数据库自身加密约束，SQLite 必须采用 SQLCipher 加密实现，不得退化为明文 upstream SQLite。代码位于根 Cargo workspace 的 `crates/`（`searchis-core`、`searchis-platform`、`searchis-app`）。
-- 迁移期参考实现：React 版 `src/` 与 Tauri 壳 `src-tauri/` 在 change `phase11-gpui-wayland` 完成前保留，只作交互参考与回归对照，由该 change 的最后一个 slice 删除；迁移期间不得为其新增功能。
 
 ## 2. 产品硬约束
 
@@ -35,7 +34,7 @@
 
 ### 3.1 当前决策状态
 
-- 正式实现为根 Cargo workspace：`searchis-core`（领域、存储、检索、模板、备份、格式转换，不依赖 UI 与平台）、`searchis-platform`（KDE/Wayland 平台适配）、`searchis-app`（gpui-kit 界面）。迁移期 `src/`、`src-tauri/` 仅作参考（见 §1）。
+- 正式实现为根 Cargo workspace：`searchis-core`（领域、存储、检索、模板、备份、格式转换，不依赖 UI 与平台）、`searchis-platform`（KDE/Wayland 平台适配）、`searchis-app`（gpui-kit 界面）。
 - 桌面运行时采用 Rust + gpui-kit（v0.5，取代 Tauri 2），存储采用 SQLite + SQLCipher；数据库 Schema 与数据文件沿用现状，迁移不得要求用户迁移数据。
 - 具体 Rust 绑定和系统集成库由所属 vertical slice 以目标 Arch 环境实测决定；不得改变 Rust/gpui-kit/加密 SQLite 技术边界。gpui 与 gpui-kit 必须锁定确切版本，升级单独成 slice。
 - 依赖决策顺序：平台原生能力 → 已存在依赖 → 成熟依赖 → 最小本地实现。
@@ -64,7 +63,7 @@ UI 不得直接调用未封装的平台命令。平台能力失败必须转换�
 - 文件系统操作（模板目录）与数据库事务不是原子的：固定“先文件、后数据库”，数据库失败时撤销文件操作；任何补偿路径都不得删除用户文件。
 - 模板目录内的路径一律经过规范化校验，拒绝绝对路径、`..` 与符号链接；打开文件、启动应用以参数数组调用，不经过 shell。
 - 日志不得记录模板文件名、相对路径或文件内容。
-- UI 禁止把用户数据作为 HTML 或 Markdown 渲染：gpui 界面只以纯文本元素显示用户数据（迁移期 Web UI 仍禁止 `dangerouslySetInnerHTML`）。
+- UI 禁止把用户数据作为 HTML 或 Markdown 渲染：gpui 界面只以纯文本元素显示用户数据。
 - 自动粘贴只允许发送固定 `Ctrl + V`。
 - 数据库密钥不可恢复时不得退化为明文数据库。
 - 导入文件必须先完成大小、编码、JSON 和 Schema 校验，再进入单一事务。
@@ -84,7 +83,7 @@ UI 不得直接调用未封装的平台命令。平台能力失败必须转换�
 
 ## 6. UI / UX 规则
 
-- 迁移期仓库根目录 `src/` 提供布局和交互参考（Linux/KDE 语义已修正）；gpui 实现必须与其行为对等，差异以 PRD 编号为准并记录在 result 中。
+- 布局和交互以 PRD、`docs/prds/` 与 `artifacts/phase11/reference/` 基准截图为准（Linux/KDE 语义已修正）；差异以 PRD 编号为准并记录在 result 中。
 - 必须支持浅色、深色、跟随系统三种主题；v0.4 视觉为浅色“植物”、深色“暖炭”，全部表面不透明、不使用 `backdrop-filter`，规范以 `docs/prds/file-templates-ui-requirements.md` 第二部分第 6 节为准。
 - 使用语义化主题 token（gpui-kit 主题由 `docs/design/design-tokens.md` 生成），禁止在业务组件中散布无语义硬编码颜色。
 - 所有核心动作必须可通过键盘完成，并正确处理输入法组合态。
@@ -109,7 +108,7 @@ cargo test --workspace            # 根 workspace：core / platform / app
 tools/acceptance/run.sh           # 嵌套 KWin 系统集成验收（由 wayland-platform slice 交付后可用）
 ```
 
-迁移期 `src-tauri/` 必须保持 `cd src-tauri && cargo test` 通过，直到删除它的 slice 完成。gpui 界面优先用 gpui-kit 无界面 UI 测试覆盖；`test-support` 依赖解析受镜像同步影响时，按 workspace `.cargo/config.toml` 的约定处理。工具或命令变化时，Planner 必须先更新本文件、`.specflow/config.yaml` 的 `quality.test_commands` 和目标 Delta Spec。
+gpui 界面优先用 gpui-kit 无界面 UI 测试覆盖；`test-support` 依赖解析受镜像同步影响时，按 workspace `.cargo/config.toml` 的约定处理。工具或命令变化时，Planner 必须先更新本文件、`.specflow/config.yaml` 的 `quality.test_commands` 和目标 Delta Spec。
 
 ### 7.3 平台实现的最低测试范围
 
