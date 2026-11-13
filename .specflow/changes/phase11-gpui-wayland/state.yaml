@@ -1,7 +1,7 @@
 change_id: phase11-gpui-wayland
 state: ready
 created_at: 2026-11-11T03:32:13.145Z
-updated_at: 2026-11-12T06:19:38.818Z
+updated_at: 2026-11-13T01:26:01.474Z
 specs:
   - id: app-architecture
     title: G1 Cargo workspace 与 searchis-core 抽取
@@ -68,7 +68,7 @@ specs:
     qa_report: reviews/reviewer-mwd5mn1b-f0ubi.md
   - id: snippet-editing
     title: G5b 片段编辑器、文件模板详情与对话框
-    state: ready
+    state: qa_passed
     depends_on:
       - manager-window
     paths:
@@ -77,11 +77,11 @@ specs:
       - Cargo.toml
       - Cargo.lock
       - artifacts/phase11/**
-    qa_attempts: 0
-    qa_report: null
+    qa_attempts: 1
+    qa_report: reviews/reviewer-mwealvpu-0eay8.md
   - id: settings-onboarding
     title: G6 设置视图、备份恢复、快捷键速查与首次向导
-    state: todo
+    state: ready
     depends_on:
       - snippet-editing
     paths:
@@ -337,5 +337,47 @@ history:
   - at: 2026-11-12T06:19:38.818Z
     event: spec_ready
     detail: snippet-editing
+  - at: 2026-11-12T06:19:52.931Z
+    event: task_dispatched
+    detail: implementer:implementer-mwd5rn4y-cjr37:snippet-editing:route=implementer
+  - at: 2026-11-12T06:19:52.935Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-13T01:15:25.828Z
+    event: late_result_imported
+    detail: lease-mwd5rn4y-fycfa:implementer-mwd5rn4y-cjr37
+  - at: 2026-11-13T01:15:25.829Z
+    event: implementation_completed
+    detail: snippet-editing
+  - at: 2026-11-13T01:15:27.034Z
+    event: task_dispatched
+    detail: reviewer:reviewer-mweabzqv-yfz3u:snippet-editing:route=reviewer
+  - at: 2026-11-13T01:15:27.037Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-13T01:18:21.164Z
+    event: repair_dispatched
+    detail: snippet-editing:attempt-1
+  - at: 2026-11-13T01:18:30.015Z
+    event: task_dispatched
+    detail: implementer:implementer-mweafwxq-183yq:snippet-editing:route=implementer
+  - at: 2026-11-13T01:18:30.018Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-13T01:23:07.611Z
+    event: implementation_completed
+    detail: snippet-editing
+  - at: 2026-11-13T01:23:08.372Z
+    event: task_dispatched
+    detail: reviewer:reviewer-mwealvpu-0eay8:snippet-editing:route=reviewer
+  - at: 2026-11-13T01:23:08.376Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-13T01:26:01.474Z
+    event: qa_passed
+    detail: snippet-editing
+  - at: 2026-11-13T01:26:01.474Z
+    event: spec_ready
+    detail: settings-onboarding
 labels:
   - migration

@@ -13,6 +13,10 @@ use gpui_kit::{
     StatefulInteractiveElement, Styled, Window, div, px, uniform_list,
 };
 
+use gpui_kit::component::Icon;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+
+use super::dialogs::BlankKind;
 use super::model::{Filter, Row, TypeFilter, empty_state, short_date};
 use super::{LIST_WIDTH, ManagerWindow};
 use crate::probe;
@@ -88,8 +92,28 @@ impl ManagerWindow {
                 .prefix(style::icon(IconName::Search, 16., cx).text_color(t.fg_secondary.hsla())),
             cx,
         );
-        let add = style::icon_button("manager-add", IconName::Plus, "新建文本片段 (Ctrl+N)", cx)
-            .on_click(cx.listener(|this, _, window, cx| this.start_new(None, window, cx)));
+        // “+”菜单：新建文本片段 / 空白 md / 空白 xlsx / 导入文件（Tauri 版 `PlusMenu`）。
+        let view = cx.entity().downgrade();
+        let add = style::icon_button("manager-add", IconName::Plus, "新建或导入", cx).dropdown_menu(
+            move |menu, _, _| {
+                let item = |label: &'static str, icon: IconName, action: fn(&mut ManagerWindow, &mut Window, &mut Context<ManagerWindow>)| {
+                    let view = view.clone();
+                    PopupMenuItem::new(label).icon(Icon::new(icon)).on_click(move |_, window, cx| {
+                        if let Some(view) = view.upgrade() {
+                            view.update(cx, |this, cx| action(this, window, cx));
+                        }
+                    })
+                };
+                menu.item(item("新建文本片段", IconName::Type, |this, window, cx| this.start_new(None, window, cx)))
+                    .item(item("新建空白 md", IconName::FileText, |this, window, cx| {
+                        this.open_blank_dialog(BlankKind::Markdown, window, cx)
+                    }))
+                    .item(item("新建空白 xlsx", IconName::FileSpreadsheet, |this, window, cx| {
+                        this.open_blank_dialog(BlankKind::Xlsx, window, cx)
+                    }))
+                    .item(item("导入文件…", IconName::Upload, |this, _, cx| this.pick_and_import(cx)))
+            },
+        );
 
         let chips = TypeFilter::ALL.iter().fold(
             div().id("manager-type-filter").flex().items_center().gap(px(6.)).pt(px(8.)).pb(px(2.)).role(Role::Group).aria_label("类型筛选"),
@@ -369,7 +393,7 @@ impl ManagerWindow {
             element.hover(|s| s.bg(t.selected_bg.hsla().opacity(0.5)))
         };
         element
-            .on_click(cx.listener(move |this, _, _, cx| this.select_row(id.clone(), cx)))
+            .on_click(cx.listener(move |this, _, window, cx| this.select_row(id.clone(), window, cx)))
             .into_any_element()
     }
 

@@ -1,19 +1,19 @@
-//! 右栏：G5a 只显示选中条目的摘要（回收站条目带恢复 / 彻底删除）、新建文本片段表单骨架、
-//! 快捷键清单与设置占位；编辑表单与编辑器由 G5b（`snippet-editing`）、设置视图由 G6 填充。
-//! 摘要只含标题、Key、类型、分组、标签与使用次数，敏感片段只显示遮挡提示，从不含正文。
+//! 右栏路由与共用构件：文本片段表单（[`super::detail_text`]）、文件模板详情（[`super::detail_file`]）、
+//! 详情载入前的摘要（标题、Key、类型、分组、标签与使用次数，从不含正文）、快捷键清单与设置占位
+//! （设置视图由 G6 填充）。
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::Input;
 use gpui_kit::{
     AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
     StatefulInteractiveElement, Styled, div, px,
 };
 use searchis_core::error::AppError;
 
+use super::editing::Detail;
 use super::keys::SHORTCUTS;
 use super::model::{Row, short_date};
 use super::{ManagerRoute, ManagerWindow};
@@ -25,11 +25,17 @@ impl ManagerWindow {
     pub(super) fn detail(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = active_tokens(cx);
         let body = match self.route {
-            ManagerRoute::Library => match self.selected_row() {
-                Some(row) => self.summary(row, cx),
-                None => self.no_selection(cx),
+            ManagerRoute::Library => match (&self.detail, self.selected_row()) {
+                (Some(Detail::Text(form)), _) => self.text_form(form, cx),
+                (Some(Detail::File(form)), _) => self.file_detail(form, cx),
+                // 完整记录载入前先显示摘要。
+                (None, Some(row)) => self.summary(row, cx),
+                (None, None) => self.no_selection(cx),
             },
-            ManagerRoute::NewSnippet => self.new_form(cx),
+            ManagerRoute::NewSnippet => match &self.detail {
+                Some(Detail::Text(form)) => self.text_form(form, cx),
+                _ => page("新建文本片段", "填写 Key、标题与正文后保存。", cx),
+            },
             ManagerRoute::Settings(section) => page(section.label(), "设置", cx),
             ManagerRoute::Shortcuts => self.shortcut_list(cx),
         };
@@ -232,89 +238,6 @@ impl ManagerWindow {
             .into_any_element()
     }
 
-    /// 新建文本片段表单骨架：Key 输入框获得焦点；其余字段与保存由 G5b 提供。
-    fn new_form(&self, cx: &mut Context<Self>) -> AnyElement {
-        let t = active_tokens(cx);
-        let Some(form) = &self.form else {
-            return page("新建文本片段", "填写 Key、标题与正文后保存。", cx);
-        };
-        let labelled = |label: &'static str, hint: &'static str, input: Input| {
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w_0()
-                .gap(px(6.))
-                .child(
-                    div()
-                        .flex()
-                        .items_baseline()
-                        .gap(px(6.))
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(label)
-                        .child(div().font_weight(FontWeight::NORMAL).text_color(t.fg_muted.hsla()).child(hint)),
-                )
-                .child(style::input_fill(input, cx))
-        };
-        div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .max_w(px(760.))
-            .mx_auto()
-            .gap(px(18.))
-            .px(px(28.))
-            .pt(px(22.))
-            .pb(px(30.))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .pb(px(14.))
-                    .border_b_1()
-                    .border_color(t.border.hsla())
-                    .child(div().flex_none().size(px(8.)).rounded(px(radius::PILL)).bg(t.accent.hsla()))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .child(style::heading("创建新文本片段", 22., cx))
-                            .child(div().mt(px(3.)).text_size(px(11.5)).text_color(t.fg_muted.hsla()).child("新建模式")),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(14.))
-                    .p(px(18.))
-                    .bg(t.surface.hsla())
-                    .border_1()
-                    .border_color(t.border.hsla())
-                    .rounded(px(radius::CARD))
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("基本信息"))
-                    .child(
-                        div()
-                            .flex()
-                            .gap(px(14.))
-                            .child(labelled(
-                                "Key",
-                                "唯一快速检索标识",
-                                Input::new(&form.key).appearance(false).aria_label("Key"),
-                            ))
-                            .child(labelled(
-                                "标题",
-                                "展示名称",
-                                Input::new(&form.title).appearance(false).aria_label("标题"),
-                            )),
-                    )
-                    .child(style::muted_text("正文、分组、语言、别名与标签等字段随片段编辑一并提供。", cx)),
-            )
-            .into_any_element()
-    }
-
     fn shortcut_list(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = active_tokens(cx);
         let mut list = div().flex().flex_col().gap(px(2.));
@@ -404,4 +327,193 @@ fn fact(label: &'static str, value: String, mono: bool, cx: &Context<ManagerWind
         .gap(px(14.))
         .child(div().flex_none().w(px(72.)).text_size(px(12.)).text_color(t.fg_muted.hsla()).child(label))
         .child(value_el)
+}
+
+/// 右栏页面容器（与 Tauri 版 `.manager-editor-inner` 同宽同边距）。
+pub(super) fn editor_page() -> gpui_kit::Div {
+    div()
+        .flex()
+        .flex_col()
+        .w_full()
+        .max_w(px(760.))
+        .mx_auto()
+        .gap(px(18.))
+        .px(px(28.))
+        .pt(px(22.))
+        .pb(px(30.))
+}
+
+/// 表单卡片（18px 圆角、surface 底、细边框），内部分节以分隔线隔开。
+pub(super) fn form_card(cx: &Context<ManagerWindow>) -> gpui_kit::Div {
+    let t = active_tokens(cx);
+    div()
+        .flex()
+        .flex_col()
+        .bg(t.surface.hsla())
+        .border_1()
+        .border_color(t.border.hsla())
+        .rounded(px(radius::CARD))
+}
+
+/// 卡片中的一节：标题 + 右侧说明 + 内容。`last` 为 false 时底部有分隔线。
+pub(super) fn section(
+    title: &'static str,
+    hint: Option<AnyElement>,
+    body: impl IntoElement,
+    last: bool,
+    cx: &Context<ManagerWindow>,
+) -> AnyElement {
+    let t = active_tokens(cx);
+    let mut heading = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(12.))
+        .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(title));
+    if let Some(hint) = hint {
+        heading = heading.child(hint);
+    }
+    let el = div().flex().flex_col().gap(px(12.)).px(px(20.)).py(px(18.)).child(heading).child(body);
+    if last { el.into_any_element() } else { el.border_b_1().border_color(t.border.hsla()).into_any_element() }
+}
+
+/// 分节右侧的说明文字。
+pub(super) fn hint(text: &'static str, cx: &Context<ManagerWindow>) -> AnyElement {
+    div().text_size(px(11.5)).text_color(active_tokens(cx).fg_muted.hsla()).child(text).into_any_element()
+}
+
+/// 两列表单网格。
+pub(super) fn grid(cells: Vec<AnyElement>) -> impl IntoElement {
+    let mut grid = div().flex().flex_col().gap(px(12.));
+    let mut cells = cells.into_iter();
+    while let Some(first) = cells.next() {
+        let mut row = div().flex().gap(px(14.)).child(div().flex_1().min_w_0().child(first));
+        row = match cells.next() {
+            Some(second) => row.child(div().flex_1().min_w_0().child(second)),
+            None => row.child(div().flex_1()),
+        };
+        grid = grid.child(row);
+    }
+    grid
+}
+
+/// 带标签与说明的字段；`error` 为就地错误（Key 冲突、校验失败）。
+pub(super) fn field(
+    label: &'static str,
+    note: &'static str,
+    control: impl IntoElement,
+    error: Option<&str>,
+    cx: &Context<ManagerWindow>,
+) -> AnyElement {
+    let t = active_tokens(cx);
+    let mut el = div()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(
+            div()
+                .flex()
+                .items_baseline()
+                .gap(px(6.))
+                .text_size(px(12.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(label)
+                .child(div().font_weight(FontWeight::NORMAL).text_color(t.fg_muted.hsla()).child(note)),
+        )
+        .child(control);
+    if let Some(error) = error {
+        el = el.child(
+            div()
+                .id("manager-field-error")
+                .text_size(px(11.5))
+                .text_color(t.danger.hsla())
+                .role(Role::Alert)
+                .aria_label(error.to_string())
+                .child(error.to_string()),
+        );
+    }
+    el.into_any_element()
+}
+
+/// 开关行（敏感内容防护、固定到顶部）。
+pub(super) fn switch_row(
+    id: &'static str,
+    title: &'static str,
+    note: &'static str,
+    checked: bool,
+    disabled: bool,
+    on_change: impl Fn(&bool, &mut gpui_kit::Window, &mut gpui_kit::App) + 'static,
+    cx: &Context<ManagerWindow>,
+) -> AnyElement {
+    let t = active_tokens(cx);
+    div()
+        .flex()
+        .flex_1()
+        .min_w_0()
+        .items_center()
+        .justify_between()
+        .gap(px(12.))
+        .px(px(16.))
+        .py(px(12.))
+        .border_1()
+        .border_color(t.border.hsla())
+        .rounded(px(radius::CARD))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(title))
+                .child(div().text_size(px(11.5)).text_color(t.fg_muted.hsla()).child(note)),
+        )
+        .child(
+            gpui_kit::component::switch::Switch::new(id)
+                .checked(checked)
+                .disabled(disabled)
+                .accessibility_label(title)
+                .color(t.accent.hsla())
+                .on_change(on_change),
+        )
+        .into_any_element()
+}
+
+/// 保存栏：左侧状态 / 错误，右侧保存按钮。
+pub(super) fn save_bar(status: impl IntoElement, button: impl IntoElement, cx: &Context<ManagerWindow>) -> AnyElement {
+    let t = active_tokens(cx);
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(14.))
+        .pt(px(14.))
+        .border_t_1()
+        .border_color(t.border.hsla())
+        .text_size(px(12.))
+        .text_color(t.fg_muted.hsla())
+        .child(div().flex_1().min_w_0().child(status))
+        .child(button)
+        .into_any_element()
+}
+
+/// 保存栏左侧的错误行（REVISION_CONFLICT / 写入失败等，带“重新载入”）。
+pub(super) fn save_error_line(text: &str, conflict: bool, cx: &mut Context<ManagerWindow>) -> AnyElement {
+    let t = active_tokens(cx);
+    let mut line = div()
+        .id("manager-save-error")
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .text_color(t.danger.hsla())
+        .role(Role::Alert)
+        .aria_label(text.to_string())
+        .child(div().flex_1().min_w_0().child(text.to_string()));
+    if conflict {
+        line = line.child(
+            style::button("manager-reload-detail", ButtonTier::Quiet, cx)
+                .small()
+                .label("重新载入")
+                .on_click(cx.listener(|this, _, _, cx| this.reload_detail(cx))),
+        );
+    }
+    line.into_any_element()
 }

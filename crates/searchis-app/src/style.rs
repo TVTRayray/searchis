@@ -80,13 +80,9 @@ pub fn button(id: impl Into<ElementId>, tier: ButtonTier, cx: &App) -> Button {
     let t = active_tokens(cx);
     let base = Button::new(id).rounded(px(radius::PILL));
     match tier {
-        ButtonTier::Primary => base.with_variant(gpui_kit::component::button::ButtonVariant::Custom(
-            ButtonCustomVariant::new(cx)
-                .color(t.button_primary_bg.hsla())
-                .foreground(t.button_primary_fg.hsla())
-                .hover(t.button_primary_hover.hsla())
-                .active(t.button_primary_hover.hsla()),
-        )),
+        // 实心主按钮用 gpui-kit 内置 Primary 变体：其颜色已由主题映射为 `button-primary-*` token。
+        // （自定义变体会把底色与透明按 0.2 混合，实心按钮会变成浅色。）
+        ButtonTier::Primary => base.with_variant(gpui_kit::component::button::ButtonVariant::Primary),
         ButtonTier::Secondary => base
             .with_variant(gpui_kit::component::button::ButtonVariant::Custom(
                 ButtonCustomVariant::new(cx)

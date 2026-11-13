@@ -18,6 +18,8 @@ gpui_kit::assets::icon_assets!(ShellIcons, [
     // 管理窗口左栏、列表与详情（G5a）。
     Layers, Star, Clock, Folder, FolderOpen, Inbox, ChevronDown, ChevronRight, Plus, Tag, Trash, RotateCcw,
     RefreshCw, ArrowUpDown, Shield, Close,
+    // 右栏表单、文件模板详情、“+”菜单与拖入提示（G5b）。
+    Pencil, Copy, Check, Eye, EyeOff, ExternalLink, AppWindow, Download, Upload, Type,
 ]);
 
 /// 应用资源源：本应用资源 → 本应用选用的图标 → gpui-kit 组件默认图标。
@@ -127,7 +129,7 @@ mod tests {
             Keyboard, SunMoon, Settings, Search, TriangleAlert, Info, Close, FileText, FileCode, FileSpreadsheet,
             FileType, Terminal, Database, Braces, StarFill, Lock, CircleAlert, Layers, Star, Clock, Folder,
             FolderOpen, Inbox, ChevronDown, ChevronRight, Plus, Tag, Trash, RotateCcw, RefreshCw, ArrowUpDown,
-            Shield,
+            Shield, Pencil, Copy, Check, Eye, EyeOff, ExternalLink, AppWindow, Download, Upload, Type,
         ] {
             let path = icon.path();
             assert!(AppAssets.load(&path).unwrap().is_some(), "missing icon {path}");

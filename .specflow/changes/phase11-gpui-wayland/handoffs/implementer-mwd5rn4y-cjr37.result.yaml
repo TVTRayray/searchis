@@ -1,0 +1,77 @@
+task_id: implementer-mwd5rn4y-cjr37
+lease_id: lease-mwd5rn4y-fycfa
+outcome: completed
+summary: >-
+  G5b snippet-editing 完成（tasks 6.1～6.6；6.7 实机为 pending_human，未勾选）。在 G5a 管理窗口上填充右栏与对话框：
+  form.rs（纯逻辑：字段快照、未保存判定、core 输入映射、错误归属字段、分组/上级分组选项、标题→文件名、导入文案）、
+  editor.rs（gpui-kit 代码编辑器配置：按语言 tree-sitter 高亮，ini/plain 纯文本，无行号/折叠/自动补括号，软换行，Tab 两空格）、
+  editing.rs（表单状态与动作：后台载入完整记录、保存 create/update、REVISION_CONFLICT 与写入失败保留表单、敏感正文未展示不载入编辑器、
+  复制、文件模板打开/打开方式/导出/带格式复制、未保存离开确认）、detail_text.rs / detail_file.rs（与基准截图同构的表单与文件信息卡片）、
+  dialogs.rs（分组新建/重命名或移动/删除预览、新建空白 md/xlsx、打开方式）、import.rs（xdg-desktop-portal 文件选择 + 外部路径拖放，
+  导入到当前分组视图）、windows/dialogs.rs（可复用的 Key 冲突选择与敏感导出确认，供 G6 备份流程接入）、theme/syntax.rs（高亮只取
+  syntax-keyword/string/comment/number token，注释斜体）。
+  未保存离开确认覆盖：切换条目/视图、Ctrl+N、检索窗口 Ctrl+E 请求、新建表单 Esc、关闭窗口。中栏“+”为菜单（新建文本片段/空白 md/
+  空白 xlsx/导入文件…），分组行悬停有“新建子分组/重命名或移动/删除”。新增键盘：Ctrl+S、Ctrl+Shift+C（文件模板为带格式复制）、
+  Ctrl+Shift+H、Ctrl+O、Ctrl+Shift+O、Ctrl+Shift+E、Ctrl+I、Ctrl+Shift+M/X、Ctrl+Shift+N、F2、Shift+Delete，编辑器内 Esc 后 Tab
+  移出（CodeMirror 语义），清单已进 keys::SHORTCUTS（26 项）。
+  顺带修正 G3 共用样式：ButtonTier::Primary 原用 gpui-kit 自定义变体，底色被与透明按 0.2 混合而呈浅灰，改用内置 Primary 变体
+  （颜色已由主题映射为 button-primary token），实心主按钮与基准截图一致。
+  验收：新增嵌套 KWin 会话 editing（80 项）与 eshots（浅/深 8 张截图），FileChooser 门户替身、xdg-open/xdg-mime/打开方式替身、
+  GTK 4 拖放源 + KWin 摆放脚本 + fake_input 指针拖放；ime 会话补充表单/编辑器中文输入。
+evidence:
+  changed_files:
+    - crates/searchis-app/src/assets.rs（G5b 图标）
+    - crates/searchis-app/src/style.rs（Primary 层级改内置变体）
+    - crates/searchis-app/src/theme/mod.rs
+    - crates/searchis-app/src/theme/syntax.rs（新）
+    - crates/searchis-app/src/windows/mod.rs
+    - crates/searchis-app/src/windows/dialogs.rs（新）
+    - crates/searchis-app/src/windows/manager/mod.rs
+    - crates/searchis-app/src/windows/manager/keys.rs
+    - crates/searchis-app/src/windows/manager/detail.rs
+    - crates/searchis-app/src/windows/manager/list.rs
+    - crates/searchis-app/src/windows/manager/sidebar.rs
+    - crates/searchis-app/src/windows/manager/form.rs（新）
+    - crates/searchis-app/src/windows/manager/editor.rs（新）
+    - crates/searchis-app/src/windows/manager/editing.rs（新）
+    - crates/searchis-app/src/windows/manager/detail_text.rs（新）
+    - crates/searchis-app/src/windows/manager/detail_file.rs（新）
+    - crates/searchis-app/src/windows/manager/dialogs.rs（新）
+    - crates/searchis-app/src/windows/manager/import.rs（新）
+    - crates/searchis-app/tests/snippet_editing.rs（新）
+    - tools/acceptance/run.sh
+    - tools/acceptance/README.md
+    - tools/acceptance/scenarios/snippet-editing.sh（新）
+    - tools/acceptance/scenarios/snippet-editing-shots.sh（新）
+    - tools/acceptance/scenarios/manager.sh（新建表单 Esc 现在先确认放弃）
+    - tools/acceptance/scenarios/ime.sh（表单/编辑器中文输入）
+    - tools/acceptance/drag-source.py（新）
+    - tools/acceptance/place-windows.js（新）
+    - tools/acceptance/src/bin/searchis-accept-driver.rs（f2/home/end、- 与 .、pointer、pointer-drag）
+    - tools/acceptance/src/bin/searchis-accept-portal.rs（FileChooser.OpenFile 替身）
+    - tools/acceptance/src/bin/searchis-accept-seed.rs（editing 夹具、bump、dump、groups）
+    - .specflow/changes/phase11-gpui-wayland/tasks.md（勾选 6.1～6.6）
+    - .specflow/changes/phase11-gpui-wayland/evidence/snippet-editing-acceptance.txt
+    - .specflow/changes/phase11-gpui-wayland/evidence/snippet-editing/editing-{text-snippet,sensitive,file-template,group-dialog}-{light,dark}.png
+    - .specflow/changes/phase11-gpui-wayland/handoffs/implementer-mwd5rn4y-cjr37.result.yaml
+    - 未改动：根 Cargo.toml、Cargo.lock、crates/searchis-core、crates/searchis-platform、src/、src-tauri/
+  test_results:
+    - "cargo test -p searchis-app：78 单元（新增 form 12、syntax 2、windows::dialogs 2、editing 2、detail_file 1、keys 1 等）+ manager_library 4 + snippet_editing 6（真实 core：7 组换行样例往返、空正文落在正文字段、REVISION_CONFLICT 数据库保留他方版本、KEY_CONFLICT/超 100 KB 归属字段、模板改名 (2) 与文件移动、删除分组预览 3+1 与 nginx (2)、导入标记自动导入且文案不含文件名）+ visual_foundation 3，全部通过；cargo clippy -p searchis-app 无警告"
+    - "cargo test --workspace：全部通过（searchis-core 219 passed / 1 ignored、compat 4、searchis-platform 42 + kglobalaccel_bus 4 + tray_bus 1、searchis-app 如上）"
+    - "cd src-tauri && cargo test：11 passed"
+    - "tools/acceptance/run.sh --only editing（release，嵌套 KWin）：79 passed / 1 failed（仅 host/ime-data-untouched，见 unresolved）。覆盖 AC-23 bash 高亮、ini 纯文本、6 组非空换行样例编辑器内逐字节一致且保存后数据库字节不变、CRLF 复制读回 cmp 一致、Enter→Key/Tab 顺序、编辑器输入/Ctrl+Z/Tab 缩进 2 字节/Ctrl+V/撤销、Esc+Tab 移出、未保存确认（保留/放弃且数据库未变）、REVISION_CONFLICT 表单保留且数据库保留外部版本、新建校验失败/成功/KEY_CONFLICT、敏感正文 editor-bytes=0 与不展示保存字节不变、显示/隐蔽、102,400 字节可存而 +1 字节 VALIDATION_FAILED、语言下拉切换 TOML 高亮并保存、Ctrl+O 与打开方式经替身以参数数组启动、↑/↓ 选择、按扩展名记忆、导出到导出目录、带格式复制读回 text/html+text/plain、改标题重名 report (2).md、门户替身多文件导入与取消、GTK 4 拖放 周报.xlsx 导入 报表（自动导入、首次尝试即成功）、新建空白 md/xlsx 与 Key 冲突、分组新建/焦点循环（5 次 Tab 回到名称）/同名拒绝/Esc/删除预览 3+1 与 (2)/F2 重命名、探针与日志无正文/标题/Key/文件名、stderr 干净"
+    - "tools/acceptance/run.sh --only eshots：13 passed / 0 failed，浅/深各 4 张（evidence/snippet-editing/），与 artifacts/phase11/reference/manager-{text-snippet,file-template}-*.png 对照：标题区（仅复制/快速粘贴/回收站）、基本信息/文本内容/元信息/行为分节、文件信息卡片与四个动作按钮、保存栏一致"
+    - "回归：--only manager 48 passed（含更新后的新建表单 Esc 确认）、--only app 46 passed / 0 failed、--only quick 71 passed / 0 failed、--only ime --ime 18 passed（新增 ime/form-title、ime/editor-commit、ime/editor-escape-composing、ime/editor-composition-cancelled）；三者唯一 FAIL 同为 host/ime-data-untouched"
+    - "对等映射表（契约 35）：groups-language 语言与高亮 → editing bash-highlight/ini-plain/language-switch + syntax 单元测试；字节往返 → eol-* 与 crlf-clipboard + snippet_editing line_endings；分组树管理（对话框）→ group-* 场景 + parent_options 单元/集成测试；Schema v4 语义只调 core（UI 只构造 core 输入）。file-templates 导入与新建 → import-*、drop-*、blank-*；详情与外部打开 → file-open、open-with-*（替身）；标题文件名联动 → file-name-live、file-rename-dedupe + template_title_rename 集成测试。formatted-copy-export 管理窗口按钮 → file-export、file-format-copy 读回。PRD FR-SNP 字段与校验 → create-*、big-*；E-09 → revision-*；E-12 → save_error 单元测试（DB_WRITE_FAILED 文案含错误码且表单保留，嵌套环境无法制造磁盘满）"
+unresolved_issues:
+  - "Key 冲突选择、敏感导出确认对话框已作为可复用组件实现（windows/dialogs.rs，文案单元测试），但触发它们的备份导入/导出流程属 G6（契约 36），G5b 内没有调用点与嵌套 KWin 证据；G6 接入时验收。"
+  - "换行保真差异：未修改内容逐字节不变；但在 CRLF 正文中按 Enter，gpui-kit 编辑器插入 \\n，而 Tauri 版 CodeMirror（lineSeparator=\\r\\n）插入 \\r\\n。gpui-kit 无对应配置，未在应用层改写（无法区分键入与粘贴的换行）。需要人决定是否接受。"
+  - "原型 editor-check 第 6 组样例（空正文）无法入库：core 拒绝空正文（VALIDATION_FAILED，错误落在正文字段）；该样例只由单元测试覆盖。"
+  - "与 Tauri 版的界面差异：打开方式由弹出菜单改为对话框（键盘 ↑/↓/Enter，标“上次使用”）；回收站条目右栏显示只读表单 + 恢复/彻底删除（Tauri 文本片段仍显示保存）；管理窗口“快速粘贴”沿用 Tauri 语义只复制。"
+  - "无法在 searchis-app 引入 gpui-kit test-support 做无界面 UI 测试：需把 Cargo.lock 中 taffy 0.15.1 降到 0.15.0（gpui-fast 要求 =0.15.0），超出契约“Cargo.lock 仅限 tree-sitter 特性”的限制，已撤回；界面行为改用嵌套 KWin 探针验证。"
+  - "关闭窗口时的未保存确认（on_window_should_close）已实现，但嵌套会话关闭全局快捷键且无标题栏指针点击，未端到端验证。E-12 磁盘满无法在嵌套环境制造，只有单元测试。"
+  - "嵌套 KWin 指针拖放有时序抖动：场景先在管理窗口做一次无副作用点击，并保留一次重试（重试时会输出 NOTE）；最终取证运行首次即成功。"
+  - "G3 共用样式改动（ButtonTier::Primary 改用内置 Primary 变体）影响所有窗口的主按钮外观（app/quick 回归通过），请 reviewer 确认。"
+  - "新增快捷键（Ctrl+S、Ctrl+Shift+C/H/O/E/M/X/N、Ctrl+O、Ctrl+I、F2、Shift+Delete、编辑器 Esc 后 Tab）在 Tauri 版无对应条目，已进 keys::SHORTCUTS，建议 G6 速查表采用并由人确认键位。"
+  - "host/ime-data-untouched 在 editing/manager/ime 运行中 FAIL：变动的是宿主真实 fcitx5 正在写的 rime_ice.userdb/009981.log（同一链中不启动 fcitx5 的 app/quick 运行通过），与 G4/G5a 已记录现象相同，非本 slice 行为。"
+  - "6.7 实机（KDE 文件对话框、打开方式列出 WPS/LibreOffice、实机中文输入、浅/深截图对照、真实指针拖放）为 pending_human，未勾选。"

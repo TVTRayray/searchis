@@ -4,11 +4,14 @@
 //! 任意按键注入 API 只允许存在于测试驱动）。
 //!
 //! 指令（每行一条）：
-//!   type <小写字母/数字/空格>   逐键输入
+//!   type <小写字母/数字/空格/-/.>   逐键输入
 //!   enter | space | backspace | escape | tab | up | down | delete | f1    单键
 //!   chord <mod>[+<mod>…]+<key>   组合键，如 `chord alt+o`、`chord ctrl+v`、`chord ctrl+enter`、`chord shift+enter`、`chord ctrl+rbracket`、`chord ctrl+slash`、`chord ctrl+shift+delete`
 //!   ctrl-v                       等同 `chord ctrl+v`（契约 31 的指令名）
 //!   tap-shift                    单独敲一次 Shift（输入法场景的反向对照）
+//!   f2 | home | end              单键（`chord ctrl+end` 等组合同样可用）
+//!   pointer <x> <y>              指针移动到输出坐标（绝对，逻辑像素）
+//!   pointer-drag <x1> <y1> <x2> <y2>   左键在 (x1,y1) 按下，分 20 步移到 (x2,y2) 后松开（拖放）
 //!
 //! 与产品代码相同的约束：设备在启动时建立并常驻；预热用零位移指针移动，
 //! 不用按键（Shift/Ctrl 单击会切换 Rime 中英文，原型报告约束 2）。
@@ -32,6 +35,10 @@ const KEY_UP: u32 = 103;
 const KEY_DOWN: u32 = 108;
 const KEY_DELETE: u32 = 111;
 const KEY_F1: u32 = 59;
+const KEY_F2: u32 = 60;
+const KEY_HOME: u32 = 102;
+const KEY_END: u32 = 107;
+const BTN_LEFT: u32 = 0x110;
 const KEY_SLASH: u32 = 53;
 const KEY_LBRACKET: u32 = 26;
 const KEY_RBRACKET: u32 = 27;
@@ -86,6 +93,16 @@ impl Keyboard {
         self.queue.roundtrip(&mut State).map(drop).map_err(|e| e.to_string())
     }
 
+    fn pointer(&mut self, x: f64, y: f64) -> Result<(), String> {
+        self.fake.pointer_motion_absolute(x, y);
+        self.queue.roundtrip(&mut State).map(drop).map_err(|e| e.to_string())
+    }
+
+    fn button(&mut self, pressed: bool) -> Result<(), String> {
+        self.fake.button(BTN_LEFT, u32::from(pressed));
+        self.queue.roundtrip(&mut State).map(drop).map_err(|e| e.to_string())
+    }
+
     fn tap(&mut self, code: u32) -> Result<(), String> {
         self.key(code, true)?;
         self.key(code, false)
@@ -102,6 +119,8 @@ fn letter_code(ch: char) -> Option<u32> {
         '1'..='9' => Some(2 + (ch as u32 - '1' as u32)),
         '0' => Some(11),
         ' ' => Some(KEY_SPACE),
+        '-' => Some(12),
+        '.' => Some(52),
         _ => None,
     }
 }
@@ -116,6 +135,9 @@ fn named_code(name: &str) -> Option<u32> {
         "down" => KEY_DOWN,
         "delete" => KEY_DELETE,
         "f1" => KEY_F1,
+        "f2" => KEY_F2,
+        "home" => KEY_HOME,
+        "end" => KEY_END,
         "slash" => KEY_SLASH,
         "lbracket" => KEY_LBRACKET,
         "rbracket" => KEY_RBRACKET,
@@ -152,6 +174,29 @@ fn run_line(kb: &mut Keyboard, line: &str) -> Result<(), String> {
         "down" => kb.tap(KEY_DOWN),
         "delete" => kb.tap(KEY_DELETE),
         "f1" => kb.tap(KEY_F1),
+        "f2" => kb.tap(KEY_F2),
+        "home" => kb.tap(KEY_HOME),
+        "end" => kb.tap(KEY_END),
+        "pointer" => {
+            let v: Vec<f64> = rest.split_whitespace().filter_map(|n| n.parse().ok()).collect();
+            let [x, y] = v[..] else { return Err("usage: pointer <x> <y>".into()) };
+            kb.pointer(x, y)
+        }
+        "pointer-drag" => {
+            let v: Vec<f64> = rest.split_whitespace().filter_map(|n| n.parse().ok()).collect();
+            let [x1, y1, x2, y2] = v[..] else { return Err("usage: pointer-drag <x1> <y1> <x2> <y2>".into()) };
+            kb.pointer(x1, y1)?;
+            std::thread::sleep(Duration::from_millis(150));
+            kb.button(true)?;
+            std::thread::sleep(Duration::from_millis(150));
+            for step in 1..=20 {
+                let t = f64::from(step) / 20.0;
+                kb.pointer(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)?;
+                std::thread::sleep(Duration::from_millis(40));
+            }
+            std::thread::sleep(Duration::from_millis(300));
+            kb.button(false)
+        }
         "tap-shift" => kb.tap(KEY_LEFTSHIFT),
         "ctrl-v" => run_line(kb, "chord ctrl+v"),
         "chord" => {

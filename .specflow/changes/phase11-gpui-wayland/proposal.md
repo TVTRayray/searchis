@@ -53,6 +53,7 @@ Searchis 现由 Tauri 2 + React（WebKitGTK）实现，平台集成按 X11 设�
 - [x] Worker 调度（2026-11-11 人工指定）：在 herdr-app 的 searchis workspace 中，Orchestrator 以 `hc run --bg` 拉起 worker（内容为 `specflow prompt` 生成的任务提示）；SpecFlow 记录为 `adapter_fallback`（人工交接），派发/导入流程不变。
 - [x] gpui-kit `test-support` 镜像滞后：G1 实测 rsproxy 已同步 gpui-fast 0.1.14，未覆盖源，问题关闭。
 - [x] fake_input 授权（2026-11-11 人工决策 A）：KWin 6.8.1 实测不按 `.desktop` 的 `X-KDE-Wayland-Interfaces` 限制 fake_input。`wayland-platform` 场景改为“fake_input 不可用时退化”（协议缺失/连接失败/设备失效，以 paster 单元测试为证据），`.desktop` 保留声明以兼容会限制的 KWin；宪法 §5、PRD D-21 同步改述。无产品代码改动。
+- [x] CRLF 换行保真（2026-11-13 人工决策）：gpui-kit 编辑器在 CRLF 正文中按 Enter 插入 `\n`。保存时若原正文为纯 CRLF，则把正文中的裸 `\n` 统一为 `\r\n`；原正文为 LF 或已混用时不改写。由 `snippet-editing` 修复轮实现并以单元测试覆盖。
 
 ## Source Requirements
 

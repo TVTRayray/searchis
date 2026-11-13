@@ -2,13 +2,21 @@
 //!
 //! G5a（`manager-window`）实现三栏的导航与浏览部分：左栏（全部/固定/最近使用、分组树、标签、回收站、
 //! 底部三按钮）、中栏（搜索、类型筛选、排序、虚拟列表、空状态）、回收站视图（恢复、彻底删除、清空、
-//! Key 冲突拒绝恢复）与键盘操作。右栏只显示选中条目的摘要或新建表单骨架，编辑表单由 G5b
-//! （`snippet-editing`）、设置视图由 G6（`settings-onboarding`）填充。
+//! Key 冲突拒绝恢复）与键盘操作。G5b（`snippet-editing`）填充右栏：文本片段表单与代码编辑器、
+//! 文件模板详情（[`editing`]）、分组 / 新建模板 / 打开方式对话框（[`dialogs`]）、导入与拖入（[`import`]）。
+//! 设置视图由 G6（`settings-onboarding`）填充。
 //!
-//! 数据与筛选规则见 [`model`]，键盘语义见 [`keys`]。列表只渲染纯文本元素，行内与无障碍名称
+//! 数据与筛选规则见 [`model`]，表单规则见 [`form`]，键盘语义见 [`keys`]。列表只渲染纯文本元素，行内与无障碍名称
 //! 从不包含正文（敏感遮挡）；探针与日志只记录视图名、计数、耗时与错误码，不含分组名、标签名或查询词。
 
 mod detail;
+mod detail_file;
+mod detail_text;
+mod dialogs;
+mod editing;
+pub mod editor;
+pub mod form;
+mod import;
 pub mod keys;
 mod list;
 pub mod model;
@@ -21,8 +29,8 @@ use std::time::Instant;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext as _, Context, Entity, EntityInputHandler as _, FocusHandle, Focusable as _,
-    IntoElement, KeystrokeEvent, ParentElement, Render, Size, Styled, Subscription, TitlebarOptions,
+    AnyWindowHandle, App, AppContext as _, Context, Entity, EntityInputHandler as _, ExternalPaths, FocusHandle,
+    Focusable as _, InteractiveElement as _, IntoElement, KeystrokeEvent, ParentElement, Render, Size, Styled, Subscription, TitlebarOptions,
     UniformListScrollHandle, WeakEntity, Window, WindowBackgroundAppearance, WindowBounds, WindowOptions, div, px,
     size,
 };
@@ -30,6 +38,8 @@ use searchis_core::error::AppError;
 use searchis_core::model::ManagerRequest;
 use searchis_core::service::SnippetService;
 
+use self::dialogs::BlankKind;
+use self::editing::{Detail, TemplateAction};
 use self::keys::{FocusArea, ManagerKey, QuickView};
 use self::model::{Filter, Library, Sort, TypeFilter};
 use crate::app::{self, Shell};
@@ -103,13 +113,6 @@ enum TrashDone {
     Emptied(i64),
 }
 
-/// 新建文本片段表单骨架：第一个输入框（Key）获得焦点；字段与保存由 G5b 填充。
-struct NewForm {
-    key: Entity<InputState>,
-    title: Entity<InputState>,
-    _subscriptions: Vec<Subscription>,
-}
-
 pub struct ManagerWindow {
     focus: FocusHandle,
     first_frame_reported: bool,
@@ -128,7 +131,28 @@ pub struct ManagerWindow {
     visible: Vec<usize>,
     selected: Option<String>,
     search: Entity<InputState>,
-    form: Option<NewForm>,
+    /// 右栏表单：选中条目的编辑表单 / 文件模板详情，或新建文本片段表单。
+    detail: Option<Detail>,
+    /// 详情载入序号：只接受最近一次载入的结果。
+    detail_seq: u64,
+    /// 正在后台载入详情的条目。
+    detail_loading: Option<String>,
+    /// 未保存离开确认通过后要执行的动作。
+    leave_pending: Option<editing::Leave>,
+    /// 片段库重新载入后要选中的条目（新建模板、导入之后）。
+    pending_select: Option<String>,
+    /// 分组变化后，下一帧刷新表单里的分组下拉选项。
+    refresh_group_choices: bool,
+    importing: bool,
+    /// 外部文件正拖在窗口上方（探针只在变化时输出）。
+    drag_over: bool,
+    /// 编辑器里按过 Esc：下一次 Tab / Shift+Tab 移出编辑器（CodeMirror 语义；否则 Tab 用于缩进）。
+    editor_tab_release: bool,
+    handle: AnyWindowHandle,
+    /// 当前表单对话框的订阅（对话框关闭后由下一个对话框替换）。
+    dialog_subscriptions: Vec<Subscription>,
+    /// 打开中的“打开方式”对话框（↑/↓ 在候选间移动）。
+    open_with: Option<Entity<dialogs::OpenWithState>>,
     collapsed_groups: HashSet<String>,
     groups_open: bool,
     tags_open: bool,
@@ -141,8 +165,6 @@ pub struct ManagerWindow {
     busy: bool,
     /// 下一帧清空搜索框（编辑请求在没有 Window 的位置处理时使用）。
     clear_search_input: bool,
-    /// 左栏“+”请求的新建分组（父级 id）；对话框由 G5b 提供。
-    pending_group_parent: Option<Option<String>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -158,7 +180,21 @@ impl ManagerWindow {
             cx.subscribe_in(&search, window, Self::on_search_event),
             cx.intercept_keystrokes(move |event, window, cx| intercept(&view, handle, event, window, cx)),
         ];
-        window.on_window_should_close(cx, |_, _| {
+        let close_view = cx.entity().downgrade();
+        window.on_window_should_close(cx, move |window, cx| {
+            // 有未保存的修改时先确认（契约 35）；确认放弃后再关闭。
+            let dirty = close_view.upgrade().is_some_and(|v| v.read(cx).detail_dirty());
+            if dirty && !window.has_active_dialog(cx) {
+                if let Some(view) = close_view.upgrade() {
+                    view.update(cx, |this, cx| {
+                        this.guard_leave(window, cx, |_, window, _| {
+                            probe::emit("manager-closed", &[]);
+                            window.remove_window();
+                        })
+                    });
+                }
+                return false;
+            }
             // 只销毁窗口，进程常驻（QuitMode::Explicit）。
             probe::emit("manager-closed", &[]);
             true
@@ -182,7 +218,18 @@ impl ManagerWindow {
             visible: Vec::new(),
             selected: None,
             search,
-            form: None,
+            detail: None,
+            detail_seq: 0,
+            detail_loading: None,
+            leave_pending: None,
+            pending_select: None,
+            refresh_group_choices: false,
+            importing: false,
+            drag_over: false,
+            editor_tab_release: false,
+            handle,
+            dialog_subscriptions: Vec::new(),
+            open_with: None,
             collapsed_groups: HashSet::new(),
             groups_open: true,
             tags_open: true,
@@ -193,7 +240,6 @@ impl ManagerWindow {
             scan_summary: None,
             busy: false,
             clear_search_input: false,
-            pending_group_parent: None,
             _subscriptions: subscriptions,
         };
         if this.error.is_none() {
@@ -225,13 +271,16 @@ impl ManagerWindow {
             self.start_new(None, window, cx);
             return;
         }
-        self.route = route;
-        // 离开表单时焦点回到窗口本身（表单输入框随之卸载）。
-        if self.form.take().is_some() {
-            window.focus(&self.focus, cx);
-        }
-        probe::emit("manager-route", &[("route", &route.name())]);
-        cx.notify();
+        self.guard_leave(window, cx, move |this, window, cx| {
+            // 离开新建表单时焦点回到窗口本身（表单输入框随之卸载）。
+            if this.route == ManagerRoute::NewSnippet {
+                this.detail = None;
+                window.focus(&this.focus, cx);
+            }
+            this.route = route;
+            probe::emit("manager-route", &[("route", &route.name())]);
+            cx.notify();
+        });
     }
 
     /// 检索窗口跳转：Ctrl+E 编辑条目（片段库并选中）或 Ctrl+N 以规范化 Key 新建文本片段。
@@ -242,10 +291,10 @@ impl ManagerWindow {
             &[("kind", &kind), ("prefill", &request.prefill_key.is_some())],
         );
         match request.edit_id {
-            Some(_) => {
-                self.request = Some(request);
-                self.consume_edit_request(cx);
-            }
+            Some(_) => self.guard_leave(window, cx, move |this, _, cx| {
+                this.request = Some(request);
+                this.consume_edit_request(cx);
+            }),
             None => self.start_new(request.prefill_key, window, cx),
         }
     }
@@ -263,8 +312,10 @@ impl ManagerWindow {
         let Some(id) = self.request.take().and_then(|r| r.edit_id) else {
             return;
         };
+        if self.route == ManagerRoute::NewSnippet {
+            self.detail = None;
+        }
         self.route = ManagerRoute::Library;
-        self.form = None;
         match self.library.row_by_id(&id).map(|row| row.deleted) {
             Some(deleted) => {
                 self.query.clear();
@@ -302,6 +353,11 @@ impl ManagerWindow {
     }
 
     fn apply_library(&mut self, library: Library, cx: &mut Context<Self>) {
+        let groups_changed = self.library.groups.iter().map(|g| (&g.id, &g.name, &g.parent_id)).ne(library
+            .groups
+            .iter()
+            .map(|g| (&g.id, &g.name, &g.parent_id)));
+        self.refresh_group_choices |= groups_changed && self.loaded;
         self.library = library;
         self.loaded = true;
         // 当前分组已不存在（被删除）时回到全部。
@@ -322,9 +378,63 @@ impl ManagerWindow {
                 ("visible", &self.visible.len()),
             ],
         );
+        // 没有未保存修改的表单，若其条目在别处被改过（删除分组时上移、检索窗口复制、外部写入），
+        // 丢弃后按最新记录重建，避免拿旧 revision 保存或把差异误判为“未保存”。
+        let stale = self.detail.as_ref().is_some_and(|detail| {
+            !detail.dirty()
+                && detail
+                    .id()
+                    .and_then(|id| self.library.row_by_id(id))
+                    .is_some_and(|row| row.updated_at != detail.updated_at())
+        });
+        if stale && self.route == ManagerRoute::Library {
+            probe::emit("manager-detail-refresh", &[]);
+            self.detail = None;
+        }
+        if let Some(id) = self.pending_select.take() {
+            self.select_existing(id, cx);
+        }
         self.ensure_selection(cx);
         self.consume_edit_request(cx);
+        self.ensure_detail(cx);
         cx.notify();
+    }
+
+    /// 片段库视图里有选中条目但右栏没有表单（放弃修改、回收站操作之后）：载入它的详情。
+    fn ensure_detail(&mut self, cx: &mut Context<Self>) {
+        if self.detail.is_some() || self.route != ManagerRoute::Library {
+            return;
+        }
+        if let Some(id) = self.selected.clone()
+            && self.detail_loading.as_deref() != Some(id.as_str())
+        {
+            self.load_detail(id, cx);
+        }
+    }
+
+    /// 重新载入片段库后选中 `id`（新建模板、导入）。
+    fn select_after_reload(&mut self, id: String, cx: &mut Context<Self>) {
+        self.pending_select = Some(id);
+        self.reload(cx);
+    }
+
+    /// 选中已载入的条目；不在当前视图里时切到“全部”并清空筛选。
+    fn select_existing(&mut self, id: String, cx: &mut Context<Self>) {
+        let Some(deleted) = self.library.row_by_id(&id).map(|row| row.deleted) else {
+            return;
+        };
+        if self.route == ManagerRoute::NewSnippet && !self.detail_dirty() {
+            self.detail = None;
+            self.route = ManagerRoute::Library;
+        }
+        if !self.visible.iter().any(|&i| self.library.rows[i].id == id) {
+            self.query.clear();
+            self.clear_search_input = true;
+            self.type_filter = TypeFilter::All;
+            self.filter = if deleted { Filter::Trash } else { Filter::All };
+            self.refresh_visible();
+        }
+        self.select(Some(id), cx);
     }
 
     /// 重新计算可见行并记录耗时（NFR-PERF-02 复测）。
@@ -342,9 +452,9 @@ impl ManagerWindow {
         );
     }
 
-    /// 选中项不在可见行里时选第一行（Tauri 版行为）；新建表单打开时不改选择。
+    /// 选中项不在可见行里时选第一行（Tauri 版行为）；新建表单打开或表单有未保存修改时不改选择。
     fn ensure_selection(&mut self, cx: &mut Context<Self>) {
-        if self.form.is_some() {
+        if self.route == ManagerRoute::NewSnippet || self.detail_dirty() {
             return;
         }
         let still_visible = self
@@ -355,6 +465,7 @@ impl ManagerWindow {
             let first = self.visible.first().map(|&i| self.library.rows[i].id.clone());
             self.select(first, cx);
         }
+        self.ensure_detail(cx);
     }
 
     fn rescan(&mut self, cx: &mut Context<Self>) {
@@ -393,9 +504,16 @@ impl ManagerWindow {
 
     // ------------------------------------------------------------------ 选择与筛选
 
-    fn set_filter(&mut self, filter: Filter, cx: &mut Context<Self>) {
+    /// 用户切换左栏视图：右栏有未保存修改时先确认。
+    fn set_filter(&mut self, filter: Filter, window: &mut Window, cx: &mut Context<Self>) {
+        self.guard_leave(window, cx, move |this, _, cx| this.apply_filter(filter, cx));
+    }
+
+    fn apply_filter(&mut self, filter: Filter, cx: &mut Context<Self>) {
+        if self.route == ManagerRoute::NewSnippet {
+            self.detail = None;
+        }
         self.route = ManagerRoute::Library;
-        self.form = None;
         probe::emit("manager-view", &[("view", &filter.name())]);
         self.filter = filter;
         self.refresh_visible();
@@ -420,7 +538,12 @@ impl ManagerWindow {
 
     fn select(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         if self.selected == id {
+            self.ensure_detail(cx);
             return;
+        }
+        // 换了条目：旧表单丢弃（调用方已做未保存确认），后台载入新条目的完整记录。
+        if self.detail.as_ref().and_then(Detail::id) != id.as_deref() {
+            self.detail = None;
         }
         if let Some(row) = id.as_deref().and_then(|id| self.library.row_by_id(id)) {
             probe::emit(
@@ -437,16 +560,31 @@ impl ManagerWindow {
             }
         }
         self.selected = id;
+        self.ensure_detail(cx);
         cx.notify();
     }
 
-    fn select_row(&mut self, id: String, cx: &mut Context<Self>) {
-        self.form = None;
-        self.route = ManagerRoute::Library;
-        self.select(Some(id), cx);
+    fn select_row(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        if self.route == ManagerRoute::Library && self.selected.as_deref() == Some(id.as_str()) {
+            return;
+        }
+        self.guard_leave(window, cx, move |this, _, cx| {
+            if this.route == ManagerRoute::NewSnippet {
+                this.detail = None;
+            }
+            this.route = ManagerRoute::Library;
+            this.select(Some(id), cx);
+        });
     }
 
-    fn move_selection(&mut self, delta: i32, cx: &mut Context<Self>) {
+    fn move_selection(&mut self, delta: i32, window: &mut Window, cx: &mut Context<Self>) {
+        if self.visible.is_empty() {
+            return;
+        }
+        self.guard_leave(window, cx, move |this, _, cx| this.move_selection_now(delta, cx));
+    }
+
+    fn move_selection_now(&mut self, delta: i32, cx: &mut Context<Self>) {
         if self.visible.is_empty() {
             return;
         }
@@ -458,7 +596,9 @@ impl ManagerWindow {
             .map_or(if delta > 0 { -1 } else { last + 1 }, |p| p as i32);
         let next = (current + delta).clamp(0, last) as usize;
         let id = self.library.rows[self.visible[next]].id.clone();
-        self.form = None;
+        if self.route == ManagerRoute::NewSnippet {
+            self.detail = None;
+        }
         self.route = ManagerRoute::Library;
         self.select(Some(id), cx);
     }
@@ -499,35 +639,20 @@ impl ManagerWindow {
         }
     }
 
-    // ------------------------------------------------------------------ 新建表单骨架
+    // ------------------------------------------------------------------ 新建文本片段
 
+    /// 新建文本片段（Ctrl+N、“+”菜单、检索窗口 Ctrl+N 预填 Key）：右栏有未保存修改时先确认。
     fn start_new(&mut self, prefill_key: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        self.guard_leave(window, cx, move |this, window, cx| this.open_new_form(prefill_key, window, cx));
+    }
+
+    fn open_new_form(&mut self, prefill_key: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         self.route = ManagerRoute::NewSnippet;
-        let key = cx.new(|cx| InputState::new(window, cx).placeholder("例如 email-work, addr-office"));
-        let title = cx.new(|cx| InputState::new(window, cx).placeholder("例如 工作邮箱, 公司地址"));
-        if let Some(prefill) = &prefill_key {
-            key.update(cx, |state, cx| state.set_value(prefill.as_str(), window, cx));
-        }
-        key.update(cx, |state, cx| state.focus(window, cx));
-        // 探针只记录字段名与长度，不记录内容。
-        let subscriptions = [("key", &key), ("title", &title)]
-            .into_iter()
-            .map(|(field, input)| {
-                cx.subscribe_in(input, window, move |_, input, event: &InputEvent, _, cx| {
-                    if matches!(event, InputEvent::Change) {
-                        let len = input.read(cx).value().chars().count();
-                        probe::emit("manager-form-input", &[("field", &field), ("len", &len)]);
-                    }
-                })
-            })
-            .collect();
-        self.form = Some(NewForm { key, title, _subscriptions: subscriptions });
+        let form = self.build_text_form(None, prefill_key.as_deref(), window, cx);
+        form.key.update(cx, |state, cx| state.focus(window, cx));
+        self.detail = Some(Detail::Text(form));
         // 表单在下一帧才挂载：再次聚焦第一个输入框，保证从快捷键 / 请求进入时焦点落在 Key。
-        cx.defer_in(window, |this, window, cx| {
-            if let Some(form) = &this.form {
-                form.key.update(cx, |state, cx| state.focus(window, cx));
-            }
-        });
+        cx.defer_in(window, |this, window, cx| this.focus_first_field(window, cx));
         probe::emit("manager-route", &[("route", &ManagerRoute::NewSnippet.name())]);
         probe::emit("manager-new-form", &[("prefill", &prefill_key.is_some())]);
         cx.notify();
@@ -560,6 +685,10 @@ impl ManagerWindow {
                 this.busy = false;
                 let outcome = trash_outcome(name, result);
                 probe::emit("manager-trash", &[("op", &name), ("result", &outcome.code)]);
+                // 条目状态变了（已删除 / 已恢复）：载入后按新状态重建右栏。
+                if outcome.code == "ok" && !this.detail_dirty() && this.route == ManagerRoute::Library {
+                    this.detail = None;
+                }
                 this.notice = Some(outcome.notice);
                 this.reload(cx);
                 cx.notify();
@@ -646,12 +775,10 @@ impl ManagerWindow {
         cx.notify();
     }
 
-    /// 左栏“+”：新建分组入口（对话框由 G5b 提供）。
-    fn request_group_dialog(&mut self, parent: Option<String>, cx: &mut Context<Self>) {
+    /// 左栏“+”与子级“+”：新建分组对话框。
+    fn request_group_dialog(&mut self, parent: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         probe::emit("manager-group-new", &[("child", &parent.is_some())]);
-        self.pending_group_parent = Some(parent);
-        self.notice = Some(Notice::info("新建分组对话框将随片段编辑一并提供。".to_string()));
-        cx.notify();
+        self.open_group_dialog(None, parent, window, cx);
     }
 
     // ------------------------------------------------------------------ 键盘
@@ -660,34 +787,34 @@ impl ManagerWindow {
         if self.search.focus_handle(cx).contains_focused(window, cx) {
             return FocusArea::Search;
         }
-        match &self.form {
-            Some(form)
-                if form.key.focus_handle(cx).contains_focused(window, cx)
-                    || form.title.focus_handle(cx).contains_focused(window, cx) =>
-            {
-                FocusArea::Detail
-            }
-            _ => FocusArea::Other,
-        }
+        if self.detail_focused(window, cx) { FocusArea::Detail } else { FocusArea::Other }
     }
 
     fn composing(&self, window: &mut Window, cx: &mut App) -> bool {
-        let mut inputs = vec![self.search.clone()];
-        if let Some(form) = &self.form {
-            inputs.push(form.key.clone());
-            inputs.push(form.title.clone());
-        }
-        inputs.iter().any(|input| {
-            input
-                .update(cx, |state, cx| state.marked_text_range(window, cx))
-                .is_some_and(|range| !range.is_empty())
-        })
+        let search = self
+            .search
+            .update(cx, |state, cx| state.marked_text_range(window, cx))
+            .is_some_and(|range| !range.is_empty());
+        search || self.detail_composing(window, cx)
     }
 
     /// 拦截到的按键；返回 true 表示已处理（不再交给输入框或其他处理器）。
     fn on_keystroke(&mut self, event: &KeystrokeEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        // 对话框打开时按键归对话框（Esc、Enter、Tab）。
-        if self.error.is_some() || window.has_active_dialog(cx) {
+        // 对话框打开时按键归对话框（Esc、Enter、Tab）；“打开方式”列表另外接受 ↑/↓。
+        if self.error.is_some() {
+            return false;
+        }
+        if window.has_active_dialog(cx) {
+            let key = event.keystroke.key.as_str();
+            let plain = !event.keystroke.modifiers.modified();
+            if let Some(state) = self.open_with.clone().filter(|_| plain && (key == "up" || key == "down")) {
+                state.update(cx, |s, cx| {
+                    s.step(if key == "up" { -1 } else { 1 });
+                    cx.notify();
+                });
+                probe::emit("manager-open-with-move", &[]);
+                return true;
+            }
             return false;
         }
         let keystroke = &event.keystroke;
@@ -701,17 +828,40 @@ impl ManagerWindow {
         };
         let area = self.focus_area(window, cx);
         let composing = self.composing(window, cx);
+        // 编辑器里 Tab 用于缩进；先按 Esc 再按 Tab / Shift+Tab 才把焦点移出编辑器（CodeMirror 语义）。
+        let released = std::mem::take(&mut self.editor_tab_release);
+        if !composing && !modifiers.control && !modifiers.alt && self.editor_focused(window, cx) {
+            if released && keystroke.key == "tab" {
+                if modifiers.shift {
+                    window.focus_prev(cx);
+                } else {
+                    window.focus_next(cx);
+                }
+                probe::emit("manager-editor-tab-release", &[]);
+                return true;
+            }
+            if !released && keystroke.key == "escape" && !modifiers.shift {
+                self.editor_tab_release = true;
+                probe::emit("manager-editor-escape", &[]);
+                return true;
+            }
+        }
         let Some(command) = keys::command_for(press, area, composing) else {
             return false;
         };
         probe::emit("manager-key", &[("cmd", &keys::name(command))]);
         match command {
             ManagerKey::FocusSearch => self.search.update(cx, |state, cx| state.focus(window, cx)),
-            ManagerKey::Move(delta) => self.move_selection(delta, cx),
+            ManagerKey::Move(delta) => self.move_selection(delta, window, cx),
             ManagerKey::Open | ManagerKey::Edit => {
-                if self.selected_row().is_some() {
-                    window.focus(&self.focus, cx);
-                    probe::emit("manager-open-detail", &[]);
+                if self.selected_row().is_some() || self.detail.is_some() {
+                    // 打开详情：焦点进入右栏第一个输入框（文本片段 Key / 文件模板标题）。
+                    if self.detail.is_some() {
+                        self.focus_first_field(window, cx);
+                    } else {
+                        window.focus(&self.focus, cx);
+                    }
+                    probe::emit("manager-open-detail", &[("ready", &self.detail.is_some())]);
                 } else if command == ManagerKey::Edit {
                     return false;
                 }
@@ -743,24 +893,34 @@ impl ManagerWindow {
                     QuickView::Recent => Filter::Recent,
                     QuickView::Trash => Filter::Trash,
                 },
+                window,
                 cx,
             ),
             ManagerKey::CycleType => self.set_type_filter(self.type_filter.next(), cx),
             ManagerKey::StepView(delta) => {
                 let order = model::view_order(&self.library, &self.collapsed_groups, self.groups_open, self.tags_open);
                 let next = model::step_view(&order, &self.filter, delta);
-                self.set_filter(next, cx);
+                self.set_filter(next, window, cx);
             }
             ManagerKey::Shortcuts => self.navigate(ManagerRoute::Shortcuts, window, cx),
             ManagerKey::QuickSearch => cx.defer(|cx| app::dispatch(AppCommand::ShowQuickSearch, cx)),
             ManagerKey::Escape => {
-                if area == FocusArea::Detail {
-                    // 关闭新建表单，回到片段库。
-                    self.form = None;
-                    self.route = ManagerRoute::Library;
+                if area == FocusArea::Detail && self.route == ManagerRoute::NewSnippet {
+                    // 关闭新建表单，回到片段库（有输入时先确认放弃）。
+                    self.guard_leave(window, cx, |this, window, cx| {
+                        this.detail = None;
+                        this.route = ManagerRoute::Library;
+                        window.focus(&this.focus, cx);
+                        probe::emit("manager-route", &[("route", &ManagerRoute::Library.name())]);
+                        if let Some(id) = this.selected.clone() {
+                            this.load_detail(id, cx);
+                        }
+                        cx.notify();
+                    });
+                } else if area == FocusArea::Detail {
+                    // 编辑表单：焦点回到列表（修改保留，仍可 Ctrl+S 保存）。
                     window.focus(&self.focus, cx);
-                    probe::emit("manager-route", &[("route", &ManagerRoute::Library.name())]);
-                    cx.notify();
+                    probe::emit("manager-detail-leave", &[]);
                 } else if self.notice.take().is_some() {
                     cx.notify();
                 } else if area == FocusArea::Search {
@@ -772,6 +932,53 @@ impl ManagerWindow {
                 } else {
                     return false;
                 }
+            }
+            ManagerKey::Save => {
+                if self.detail.is_none() {
+                    return false;
+                }
+                self.save_detail(cx);
+            }
+            ManagerKey::NewGroup => {
+                let parent = self.current_group_record().filter(model::can_add_child).map(|g| g.id);
+                self.request_group_dialog(parent, window, cx);
+            }
+            ManagerKey::EditGroup => {
+                let Some(group) = self.current_group_record() else {
+                    return false;
+                };
+                self.open_group_dialog(Some(group), None, window, cx);
+            }
+            ManagerKey::DeleteGroup => {
+                let Some(group) = self.current_group_record() else {
+                    return false;
+                };
+                self.confirm_delete_group(group, window, cx);
+            }
+            ManagerKey::Import => self.pick_and_import(cx),
+            ManagerKey::NewMarkdown => self.open_blank_dialog(BlankKind::Markdown, window, cx),
+            ManagerKey::NewXlsx => self.open_blank_dialog(BlankKind::Xlsx, window, cx),
+            ManagerKey::OpenFile | ManagerKey::OpenWith | ManagerKey::Export => {
+                if !matches!(self.detail, Some(Detail::File(_))) {
+                    return false;
+                }
+                match command {
+                    ManagerKey::OpenWith => self.open_with_dialog(window, cx),
+                    ManagerKey::Export => self.run_template_action(TemplateAction::Export, cx),
+                    _ => self.run_template_action(TemplateAction::Open(None), cx),
+                }
+            }
+            ManagerKey::Copy => {
+                if self.detail.is_none() {
+                    return false;
+                }
+                self.copy_current(cx);
+            }
+            ManagerKey::Reveal => {
+                if !matches!(&self.detail, Some(Detail::Text(form)) if form.sensitive) {
+                    return false;
+                }
+                self.toggle_reveal(window, cx);
             }
         }
         true
@@ -863,15 +1070,33 @@ impl Render for ManagerWindow {
         if std::mem::take(&mut self.clear_search_input) {
             self.search.update(cx, |state, cx| state.set_value("", window, cx));
         }
+        if std::mem::take(&mut self.refresh_group_choices) {
+            self.refresh_form_groups(window, cx);
+        }
+        let dragging = cx.has_active_drag();
+        if dragging != self.drag_over {
+            self.drag_over = dragging;
+            probe::emit("manager-drag-over", &[("active", &dragging)]);
+        }
         let tokens = active_tokens(cx);
         let content = match self.error.clone() {
             Some(error) => self.error_page(&error, cx).into_any_element(),
             None => div()
+                .id("manager-drop-target")
+                .relative()
                 .flex()
                 .size_full()
                 .child(self.sidebar(cx))
                 .child(self.list_pane(cx))
                 .child(self.detail(cx))
+                .children(cx.has_active_drag().then(|| self.drop_overlay(cx)))
+                // 拖入文件：导入到当前分组视图对应的分组（System Spec `file-templates`）。
+                .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                    let paths = paths.paths().to_vec();
+                    probe::emit("manager-drop", &[("count", &paths.len())]);
+                    let group = this.current_group();
+                    this.import_paths(paths, group, "drop", cx);
+                }))
                 .into_any_element(),
         };
         style::window_root(tokens, &self.focus, window, cx, content)

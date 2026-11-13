@@ -16,6 +16,13 @@
 //!   searchis-accept-seed setting <key> <json>        写入任意设置（如 autoPaste false、exportDir "\"/tmp/x\""）
 //!   searchis-accept-seed usage <key>                 打印条目使用次数（USAGE <n>）
 //!   searchis-accept-seed snippet <key> <content>     新建一条纯文本片段
+//!   searchis-accept-seed editing                     片段编辑场景（G5b）：换行样例 eol-1～6（原型 editor-check 的非空样例）、
+//!                                                    bash 片段 ngxr、ini 片段 cfg、敏感片段 pw、接近 100 KB 的 big、
+//!                                                    分组 运维（3 条 + 子分组 nginx）与顶层同名分组 nginx、分组 报表与其中的
+//!                                                    md 模板 周报模板 / 月报 / report
+//!   searchis-accept-seed bump <key>                  在应用之外修改条目标题（制造 revision 冲突）
+//!   searchis-accept-seed dump <key>                  打印 DUMP rev=… bytes=… fnv=… title-len=… group=… lang=…（不打印正文）
+//!   searchis-accept-seed groups                      打印 GROUPS n=… 与每个分组的 GROUP depth=… children=… count=… name-len=…
 
 use std::sync::Arc;
 
@@ -195,6 +202,127 @@ fn manager(service: &SnippetService) -> Result<(), String> {
     Ok(())
 }
 
+/// 原型 `editor-check` 的换行样例（core 不接受空正文，空样例由单元测试覆盖）。
+pub const EOL_SAMPLES: [&str; 6] = [
+    "SELECT 1;\r\nSELECT 2;\r\n",
+    "old\rmac\rline endings",
+    "mixed\r\ncrlf\nlf\rcr",
+    "末尾没有换行 中文 \t tab",
+    "\r\n\r\n\n\n",
+    "trailing spaces   \r\n  indented\r\n",
+];
+
+/// 正文上限 100 KB（102,400 字节）。`big` 比上限少 1 字节：再输入 1 个字符可保存，2 个则超限。
+const BIG_BYTES: usize = 100 * 1024 - 1;
+
+/// G5b 片段编辑场景。
+fn editing(service: &SnippetService) -> Result<(), String> {
+    let code = |e: searchis_core::error::AppError| e.code.to_string();
+    let group = |name: &str, parent: Option<&str>| {
+        service
+            .group_create(GroupCreateInput { name: name.into(), parent_id: parent.map(Into::into), request_id: request_id() })
+            .map_err(|e| e.code.to_string())
+    };
+    let ops = group("运维", None)?;
+    group("nginx", Some(&ops.id))?;
+    group("nginx", None)?;
+    let reports = group("报表", None)?;
+    for (n, sample) in EOL_SAMPLES.iter().enumerate() {
+        let mut item = snippet(&format!("eol-{}", n + 1), &format!("换行样例 {}", n + 1), sample, Some("sql"));
+        item.group_id = Some(ops.id.clone()).filter(|_| n < 3);
+        service.create(item).map_err(code)?;
+    }
+    service.create(snippet("ngxr", "重载 Nginx 配置", "sudo nginx -t && sudo systemctl reload nginx\n", Some("bash"))).map_err(code)?;
+    service.create(snippet("cfg", "INI 配置", "[server]\nport = 8080\n", Some("ini"))).map_err(code)?;
+    let mut secret = snippet("pw", "测试环境令牌", "body-sentinel-secret-token", None);
+    secret.sensitive = true;
+    service.create(secret).map_err(code)?;
+    let mut body = String::with_capacity(BIG_BYTES);
+    while body.len() < BIG_BYTES {
+        body.push_str(if body.len() % 80 == 79 { "\n" } else { "x" });
+    }
+    service.create(snippet("big", "大正文", &body, None)).map_err(code)?;
+    for (title, key) in [("周报模板", "weekly-report"), ("月报", "monthly-report"), ("report", "report-a")] {
+        service
+            .template_create_blank(TemplateCreateBlankInput {
+                kind: "md".into(),
+                title: title.into(),
+                key: key.into(),
+                group_id: Some(reports.id.clone()),
+                request_id: request_id(),
+            })
+            .map_err(code)?;
+    }
+    Ok(())
+}
+
+fn find(service: &SnippetService, key: &str) -> Result<searchis_core::model::Snippet, String> {
+    service
+        .list()
+        .map_err(|e| e.code.to_string())?
+        .into_iter()
+        .find(|s| s.key == key && s.deleted_at.is_none())
+        .ok_or_else(|| format!("no item {key}"))
+}
+
+/// FNV-1a 64 位：比较正文字节而不打印正文。
+fn fnv(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
+}
+
+fn dump(service: &SnippetService, key: &str) -> Result<(), String> {
+    let item = find(service, key)?;
+    let group = item.group_id.as_deref().map_or("none", |_| "set");
+    println!(
+        "DUMP rev={} bytes={} fnv={:016x} title-len={} group={group} lang={} sensitive={} pinned={} auto={}",
+        item.revision,
+        item.content.len(),
+        fnv(item.content.as_bytes()),
+        item.title.chars().count(),
+        item.language,
+        item.sensitive,
+        item.pinned,
+        item.file_auto_imported
+    );
+    Ok(())
+}
+
+fn bump(service: &SnippetService, key: &str) -> Result<(), String> {
+    let item = find(service, key)?;
+    service
+        .update(searchis_core::model::UpdateSnippetInput {
+            id: item.id,
+            revision: item.revision,
+            key: item.key,
+            title: format!("{}（外部修改）", item.title),
+            content: item.content,
+            aliases: item.aliases,
+            tags: item.tags,
+            sensitive: item.sensitive,
+            pinned: item.pinned,
+            group_id: item.group_id,
+            language: Some(item.language),
+        })
+        .map(drop)
+        .map_err(|e| e.code.to_string())
+}
+
+fn groups(service: &SnippetService) -> Result<(), String> {
+    let groups = service.group_list().map_err(|e| e.code.to_string())?;
+    println!("GROUPS n={}", groups.len());
+    for g in &groups {
+        let children = groups.iter().filter(|c| c.parent_id.as_deref() == Some(g.id.as_str())).count();
+        println!(
+            "GROUP depth={} children={children} count={} name-len={} suffix2={}",
+            g.depth,
+            g.snippet_count,
+            g.name.chars().count(),
+            g.name.ends_with(" (2)")
+        );
+    }
+    Ok(())
+}
+
 /// 10,000 条片段（每条约 2 KB 正文）与 100 个分组（3 层）：NFR-PERF-02 管理窗口复测。
 fn manager_perf(service: &SnippetService) -> Result<(), String> {
     let code = |e: searchis_core::error::AppError| e.code.to_string();
@@ -326,6 +454,10 @@ fn main() -> std::process::ExitCode {
         Some("quick") => quick(&service, Path::new(args.get(1).map(String::as_str).unwrap_or("."))),
         Some("manager") => manager(&service),
         Some("manager-perf") => manager_perf(&service),
+        Some("editing") => editing(&service),
+        Some("dump") => dump(&service, args.get(1).map(String::as_str).unwrap_or_default()),
+        Some("bump") => bump(&service, args.get(1).map(String::as_str).unwrap_or_default()),
+        Some("groups") => groups(&service),
         Some("perf") => perf(&service, Path::new(args.get(1).map(String::as_str).unwrap_or("."))),
         Some("setting") => match (args.get(1), args.get(2)) {
             (Some(key), Some(value)) => set_json(&service, key, value),

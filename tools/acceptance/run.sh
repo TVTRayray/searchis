@@ -11,7 +11,7 @@
 # COPIED (cp -a) into the temp dir; the originals are only read.
 #
 # Usage: tools/acceptance/run.sh [--ime] [--no-build] [--keep] [--debug-app]
-#                                [--only main|ime|kglobalaccel|app|quick|manager|mperf|mshots|perf|shots]
+#                                [--only main|ime|kglobalaccel|app|quick|manager|editing|mperf|mshots|eshots|perf|shots]
 # The app session (G3 app-shell), the quick session (G4 quick-search) and the perf session
 # (NFR-PERF-01/06, 100 samples each) run the real `searchis` binary, release build by default
 # (latency targets are defined for release); --debug-app uses the debug build instead.
@@ -44,7 +44,7 @@ if ((with_ime)); then
 fi
 
 want() { [[ -z "$only" || "$only" == "$1" ]]; }
-needs_app() { want app || want quick || want manager || want perf || [[ "$only" == mperf || "$only" == mshots ]] || [[ "$only" == shots ]] || { want ime && ((with_ime)); }; }
+needs_app() { want app || want quick || want manager || want editing || want perf || [[ "$only" == mperf || "$only" == mshots || "$only" == eshots ]] || [[ "$only" == shots ]] || { want ime && ((with_ime)); }; }
 if ((build)); then
   (cd "$root" && cargo build -q -p searchis-acceptance)
   if needs_app; then
@@ -145,10 +145,16 @@ want quick && run_session quick quick-search.sh --no-global-shortcuts
 want perf && SESSION_TIMEOUT=420 run_session perf quick-perf.sh --no-global-shortcuts
 # G5a manager-window: left bar views, search, keyboard, trash lifecycle, privacy of probes and logs.
 want manager && run_session manager manager.sh --no-global-shortcuts
+# G5b snippet-editing: text form + code editor (byte fidelity, language highlight, sensitive lazy load, revision
+# conflict, unsaved-leave confirmation), file template detail (open / open-with / export / formatted copy with
+# stand-ins), import via the stand-in FileChooser portal and drag-and-drop, group / blank-template dialogs.
+want editing && SESSION_TIMEOUT=300 run_session editing snippet-editing.sh --no-global-shortcuts
 # NFR-PERF-02 for the manager list (10,000 snippets, 100 groups) in release; only with --only mperf.
 [[ "$only" == mperf ]] && SESSION_TIMEOUT=300 run_session mperf manager-perf.sh --no-global-shortcuts
 # Evidence screenshots of the manager window (only with --only mshots; SHOTS_DIR selects the output directory).
 [[ "$only" == mshots ]] && run_session mshots manager-shots.sh --no-global-shortcuts
+# G5b evidence screenshots (text form, sensitive, file template, dialogs; light and dark); only with --only eshots.
+[[ "$only" == eshots ]] && run_session eshots snippet-editing-shots.sh --no-global-shortcuts
 # Evidence screenshots (only with --only shots; SHOTS_DIR selects the output directory).
 [[ "$only" == shots ]] && run_session shots quick-shots.sh --no-global-shortcuts
 

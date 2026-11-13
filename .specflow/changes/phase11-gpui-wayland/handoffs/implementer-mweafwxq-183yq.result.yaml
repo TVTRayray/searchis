@@ -1,0 +1,24 @@
+task_id: implementer-mweafwxq-183yq
+lease_id: lease-mweafwxq-99w4h
+outcome: completed
+summary: >-
+  修复轮 #1（QA reviewer-mweabzqv-yfz3u Finding #1）：实现 CRLF 换行保真。form.rs 新增纯函数
+  is_pure_crlf / match_line_endings：原正文（打开或最近保存时的快照）非空且只含 \r\n 时，把当前正文中的裸 \n
+  统一为 \r\n（已有 \r\n 不重复转换）；原正文为 LF、混用、含裸 \r 或为空（新建）时原样返回。editing.rs 的
+  SnippetForm::values() 对编辑器正文应用该函数，因此保存输入、“未保存”判定与保存后的 baseline 使用同一份字节
+  （保存后编辑器内仍是裸 \n，但不会被判为未保存）。未改动其他行为；敏感未载入正文路径不变。
+  新增单元测试 3 项与 editing 验收端到端检查 3 项（CRLF 正文按 Enter+输入后保存为 25 字节、离开不弹未保存确认、复制读回逐字节为纯 CRLF）。
+evidence:
+  changed_files:
+    - crates/searchis-app/src/windows/manager/form.rs
+    - crates/searchis-app/src/windows/manager/editing.rs
+    - tools/acceptance/scenarios/snippet-editing.sh
+    - .specflow/changes/phase11-gpui-wayland/evidence/snippet-editing-crlf-repair-acceptance.txt
+  test_results:
+    - "cargo test -p searchis-app --lib form：18 passed（新增 crlf_body_normalizes_inserted_newlines、lf_mixed_and_new_bodies_are_not_rewritten、unchanged_bodies_stay_byte_identical_after_normalization；原 7 组往返 unchanged_values_round_trip_content_bytes 仍通过）"
+    - "cargo test --workspace：全部通过（core 219/1 ignored、compat 4、platform 42+4+1、app 81 单元 + manager_library 4 + snippet_editing 6 + visual_foundation 3）"
+    - "cd src-tauri && cargo test：11 passed"
+    - "tools/acceptance/run.sh --only editing（隔离嵌套 KWin）：83 passed / 0 failed / 0 notes，含新增 editing/crlf-enter-saved、crlf-enter-clean、crlf-enter-bytes 与 host/ime-data-untouched；日志见 evidence/snippet-editing-crlf-repair-acceptance.txt"
+unresolved_issues:
+  - "字符数显示随规范化计入新增的 \\r（与已载入 CRLF 正文的计数方式一致），不影响保存。"
+  - "其余 pending_human 项沿用上一轮（深色截图人工对照、KDE 文件对话框、打开方式实机、实机中文输入、真实指针拖放、关闭窗口未保存确认）。"

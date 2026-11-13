@@ -1,0 +1,115 @@
+warning: use of deprecated method `umya_spreadsheet::Worksheet::get_column_dimension_by_number`: Use column_dimension_by_number()
+   --> crates/searchis-core/src/format_copy/xlsx.rs:204:22
+    |
+204 |                     .get_column_dimension_by_number(&c)
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated method `umya_spreadsheet::Worksheet::get_row_dimension`: Use row_dimension()
+   --> crates/searchis-core/src/format_copy/xlsx.rs:213:22
+    |
+213 |                     .get_row_dimension(&r)
+    |                      ^^^^^^^^^^^^^^^^^
+
+warning: use of deprecated method `umya_spreadsheet::Worksheet::get_column_dimension_by_number`: Use column_dimension_by_number()
+   --> crates/searchis-core/src/format_copy/xlsx.rs:204:22
+    |
+204 |                     .get_column_dimension_by_number(&c)
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated method `umya_spreadsheet::Worksheet::get_row_dimension`: Use row_dimension()
+   --> crates/searchis-core/src/format_copy/xlsx.rs:213:22
+    |
+213 |                     .get_row_dimension(&r)
+    |                      ^^^^^^^^^^^^^^^^^
+
+acceptance: work dir /tmp/searchis-accept.HfM9pk
+session editing: 76143 ms (kwin exit 0)
+===== results
+PASS editing/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS editing/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS editing/isolation-dbus - private D-Bus session bus
+PASS editing/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS editing/seed - fixtures written (eol samples, ngxr bash, cfg ini, sensitive pw, 100 KB big, groups, md templates)
+PASS editing/startup - resident process ready
+PASS editing/library - library loaded: 13 rows, 4 groups
+PASS editing/bash-highlight - ngxr opens with bash tree-sitter highlighting (AC-23)
+PASS editing/ini-plain - cfg (ini) opens as plain text: no grammar, bytes loaded as-is
+PASS editing/ini-roundtrip - ini body is byte-identical inside the editor
+PASS editing/eol-editor-roundtrip - all 6 non-empty editor-check samples load into the editor byte-identically
+PASS editing/eol-saved - 6 unchanged saves succeed and send the same bytes
+PASS editing/eol-db-bytes - database bytes unchanged after saving (CRLF, CR, mixed, tab, blank lines, trailing spaces)
+PASS editing/crlf-clipboard - CRLF body copied byte-for-byte (manager copy -> nested clipboard)
+PASS editing/crlf-enter-saved - saving a pure-CRLF body after Enter stores 25 bytes (the new line ending as CRLF)
+PASS editing/crlf-enter-clean - after saving, leaving the form asks nothing (editor bytes match the normalized baseline)
+PASS editing/crlf-enter-bytes - stored body is pure CRLF after Enter (copy read back byte-for-byte)
+PASS editing/enter-focus-key - Enter on the selection moves focus into the form (Key)
+PASS editing/tab-title - Tab: Key -> title
+PASS editing/tab-editor - Tab: title -> body editor
+PASS editing/type-editor - typing in the editor changes the body (45 -> 46 bytes) and marks the form dirty
+PASS editing/undo - Ctrl+Z undoes the edit; back to the saved value (not dirty)
+PASS editing/tab-indent - Tab inside the editor indents by two spaces (45 -> 47 bytes) instead of leaving it
+PASS editing/paste - Ctrl+V pastes into the editor (45 -> 51 bytes)
+PASS editing/undo-paste - paste undone
+PASS editing/esc-tab-leaves - Esc then Tab moves focus out of the editor (CodeMirror semantics)
+PASS editing/unsaved-confirm - moving away from a dirty form asks first
+PASS editing/unsaved-keep - Esc keeps editing: the form and its changes stay
+PASS editing/unsaved-discard - Enter discards and moves on (another item's detail loads)
+PASS editing/unsaved-db - discarded changes never reached the database
+PASS editing/revision-conflict - saving a stale revision is refused with REVISION_CONFLICT
+PASS editing/revision-db - the database keeps the other writer's version
+PASS editing/revision-form-kept - the form keeps the user's changes (still dirty, nothing reset)
+PASS editing/create-validation - empty body is rejected (VALIDATION_FAILED shown at the body field)
+PASS editing/create-ok - new snippet saved (title falls back to the Key)
+PASS editing/create-db - database has the new body (11 bytes, plain)
+PASS editing/create-key-conflict - duplicate Key is refused with KEY_CONFLICT; the form stays
+PASS editing/new-form-discard - Esc on a dirty new form confirms, then returns to the library
+PASS editing/sensitive-not-loaded - sensitive snippet opens masked: the editor holds 0 bytes
+PASS editing/sensitive-save-masked - saving without revealing keeps the body byte-identical
+PASS editing/sensitive-reveal - Ctrl+Shift+H reveals: body loaded into the editor byte-identically
+PASS editing/sensitive-hide - Ctrl+Shift+H hides it again
+PASS editing/big-load - a 102,399-byte body loads into the editor byte-identically
+PASS editing/big-save - exactly 100 KB saves
+PASS editing/big-limit - one byte over 100 KB is refused (VALIDATION_FAILED at the body)
+PASS editing/big-clean - back at the saved 100 KB value: not dirty
+PASS editing/language-switch - choosing TOML in the language select switches the editor to tree-sitter highlighting
+PASS editing/language-saved - language saved; body bytes unchanged
+PASS editing/file-detail - md template opens the file detail
+PASS editing/file-open - Ctrl+O hands the file to xdg-open (argument array, stand-in records it)
+PASS editing/open-with-list - Ctrl+Shift+O lists .desktop candidates for text/markdown (stand-in app first, none remembered)
+PASS editing/open-with-keys - Up / Down move between candidates inside the dialog
+PASS editing/open-with-launch - choosing the stand-in app launches it with the file
+PASS editing/open-with-remembered - the choice is remembered per extension
+PASS editing/file-export - Ctrl+Shift+E exports a copy into the export directory
+PASS editing/file-format-copy - Ctrl+Shift+C formatted copy owns the nested clipboard with HTML + plain text
+PASS editing/file-name-live - typing the title updates the shown file name live (dirty form)
+PASS editing/file-rename-dedupe - saving a duplicate title renames the file with the ' (2)' suffix
+PASS editing/group-view - group view 报表 shows its 3 templates
+PASS editing/import-portal - Ctrl+I asks the FileChooser portal for multiple files
+PASS editing/import-created - both picked files imported into the current group, auto-generated Keys, marked auto-imported
+PASS editing/import-selected - the first imported template is selected afterwards
+PASS editing/import-cancel - cancelling the picker imports nothing
+PASS editing/drop-received - dropping the file on the manager window delivers one external path (attempt 1)
+PASS editing/drop-imported - the dropped 周报.xlsx is copied into 报表, listed, with an auto-generated Key marked auto-imported
+PASS editing/blank-md - new blank md: title becomes the file name, Key suggested from the title
+PASS editing/blank-md-db - Key 'notes' was suggested from the title
+PASS editing/blank-xlsx - new blank xlsx created in the group
+PASS editing/blank-key-conflict - a duplicate Key keeps the dialog open with KEY_CONFLICT
+PASS editing/group-new-focus - the new-group dialog focuses its name field
+PASS editing/dialog-focus-cycle - Tab cycles through the dialog's controls and back to the name field (5 presses; focus trapped)
+PASS editing/group-create - group created
+PASS editing/group-duplicate - a sibling with the same name is refused in place (GROUP_NAME_CONFLICT); the dialog stays
+PASS editing/group-esc - Esc closes the dialog without changes
+PASS editing/group-delete-preview - deleting 运维 previews 3 items and 1 child group
+PASS editing/group-delete - confirmed: one transaction moves 3 items and 1 group up
+PASS editing/group-delete-suffix - the moved child got the ' (2)' suffix next to the existing top-level nginx
+PASS editing/group-rename - F2 renames the current group
+PASS editing/probe-no-content - probe output carries no bodies, titles, keys or file names
+PASS editing/log-no-content - diagnostic log carries operation codes only
+PASS editing/stderr-clean - no panics or errors on stderr
+PASS editing/quit - clean quit (exit status 0)
+PASS host/ime-data-untouched - user fcitx5/Rime files unchanged
+===== summary: 83 passed, 0 failed, 0 notes, total 76156 ms

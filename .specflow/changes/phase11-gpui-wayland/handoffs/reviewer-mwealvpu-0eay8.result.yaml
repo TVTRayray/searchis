@@ -1,0 +1,20 @@
+task_id: reviewer-mwealvpu-0eay8
+lease_id: lease-mwealvpu-01tbv
+outcome: completed
+summary: >-
+  复审（repair #1 之后）：CRLF 修复（form.rs is_pure_crlf/match_line_endings 及 editing.rs SnippetForm::values() 调用点）
+  符合 proposal 2026-11-13 人工决策；单测与嵌套 KWin 验收（83/83，含 crlf-enter-*）通过；上一轮后仅 form.rs、editing.rs、
+  snippet-editing.sh 变动，无其他行为变化。其余项沿用上一轮通过结论。
+evidence:
+  changed_files:
+    - .specflow/changes/phase11-gpui-wayland/reviews/reviewer-mwealvpu-0eay8.md
+    - .specflow/changes/phase11-gpui-wayland/handoffs/reviewer-mwealvpu-0eay8.result.yaml
+  test_results:
+    - "cargo test -p searchis-app：81 单元 + manager_library 4 + snippet_editing 6 + visual_foundation 3 通过"
+    - "cargo test --workspace：全部通过（core 219/1 ignored、compat 4、platform 42+4+1）"
+    - "cd src-tauri && cargo test：11 passed"
+    - "tools/acceptance/run.sh --only editing（隔离嵌套 KWin）：83 passed / 0 failed / 0 notes"
+unresolved_issues:
+  - "pending_human：深色截图人工对照、KDE 文件对话框、WPS/LibreOffice 打开方式、实机中文输入、真实指针拖放、关闭窗口未保存确认（任务 6.7）"
+  - "low：空正文样例、E-12 磁盘满、关闭窗口未保存确认仅单测/代码审阅；字符数含规范化新增的 \\r"
+verdict: pass

@@ -1,0 +1,313 @@
+# G5b snippet-editing acceptance (nested KWin, release build) — 2026-11-12T15:13:17+08:00
+# commands: tools/acceptance/run.sh --only editing; --only eshots (SHOTS_DIR=evidence/snippet-editing);
+#           regressions --only manager / app / quick / ime --ime (all --no-build, same release binary)
+# Only FAIL in every run: host/ime-data-untouched — the real session's own fcitx5 rewrote its Rime LevelDB log
+# (rime_ice.userdb/009981.log) while the user was typing; app/quick runs in the same chain passed it.
+
+######## editing
+session editing: 69152 ms (kwin exit 0)
+PASS editing/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS editing/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS editing/isolation-dbus - private D-Bus session bus
+PASS editing/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS editing/seed - fixtures written (eol samples, ngxr bash, cfg ini, sensitive pw, 100 KB big, groups, md templates)
+PASS editing/startup - resident process ready
+PASS editing/library - library loaded: 13 rows, 4 groups
+PASS editing/bash-highlight - ngxr opens with bash tree-sitter highlighting (AC-23)
+PASS editing/ini-plain - cfg (ini) opens as plain text: no grammar, bytes loaded as-is
+PASS editing/ini-roundtrip - ini body is byte-identical inside the editor
+PASS editing/eol-editor-roundtrip - all 6 non-empty editor-check samples load into the editor byte-identically
+PASS editing/eol-saved - 6 unchanged saves succeed and send the same bytes
+PASS editing/eol-db-bytes - database bytes unchanged after saving (CRLF, CR, mixed, tab, blank lines, trailing spaces)
+PASS editing/crlf-clipboard - CRLF body copied byte-for-byte (manager copy -> nested clipboard)
+PASS editing/enter-focus-key - Enter on the selection moves focus into the form (Key)
+PASS editing/tab-title - Tab: Key -> title
+PASS editing/tab-editor - Tab: title -> body editor
+PASS editing/type-editor - typing in the editor changes the body (45 -> 46 bytes) and marks the form dirty
+PASS editing/undo - Ctrl+Z undoes the edit; back to the saved value (not dirty)
+PASS editing/tab-indent - Tab inside the editor indents by two spaces (45 -> 47 bytes) instead of leaving it
+PASS editing/paste - Ctrl+V pastes into the editor (45 -> 51 bytes)
+PASS editing/undo-paste - paste undone
+PASS editing/esc-tab-leaves - Esc then Tab moves focus out of the editor (CodeMirror semantics)
+PASS editing/unsaved-confirm - moving away from a dirty form asks first
+PASS editing/unsaved-keep - Esc keeps editing: the form and its changes stay
+PASS editing/unsaved-discard - Enter discards and moves on (another item's detail loads)
+PASS editing/unsaved-db - discarded changes never reached the database
+PASS editing/revision-conflict - saving a stale revision is refused with REVISION_CONFLICT
+PASS editing/revision-db - the database keeps the other writer's version
+PASS editing/revision-form-kept - the form keeps the user's changes (still dirty, nothing reset)
+PASS editing/create-validation - empty body is rejected (VALIDATION_FAILED shown at the body field)
+PASS editing/create-ok - new snippet saved (title falls back to the Key)
+PASS editing/create-db - database has the new body (11 bytes, plain)
+PASS editing/create-key-conflict - duplicate Key is refused with KEY_CONFLICT; the form stays
+PASS editing/new-form-discard - Esc on a dirty new form confirms, then returns to the library
+PASS editing/sensitive-not-loaded - sensitive snippet opens masked: the editor holds 0 bytes
+PASS editing/sensitive-save-masked - saving without revealing keeps the body byte-identical
+PASS editing/sensitive-reveal - Ctrl+Shift+H reveals: body loaded into the editor byte-identically
+PASS editing/sensitive-hide - Ctrl+Shift+H hides it again
+PASS editing/big-load - a 102,399-byte body loads into the editor byte-identically
+PASS editing/big-save - exactly 100 KB saves
+PASS editing/big-limit - one byte over 100 KB is refused (VALIDATION_FAILED at the body)
+PASS editing/big-clean - back at the saved 100 KB value: not dirty
+PASS editing/language-switch - choosing TOML in the language select switches the editor to tree-sitter highlighting
+PASS editing/language-saved - language saved; body bytes unchanged
+PASS editing/file-detail - md template opens the file detail
+PASS editing/file-open - Ctrl+O hands the file to xdg-open (argument array, stand-in records it)
+PASS editing/open-with-list - Ctrl+Shift+O lists .desktop candidates for text/markdown (stand-in app first, none remembered)
+PASS editing/open-with-keys - Up / Down move between candidates inside the dialog
+PASS editing/open-with-launch - choosing the stand-in app launches it with the file
+PASS editing/open-with-remembered - the choice is remembered per extension
+PASS editing/file-export - Ctrl+Shift+E exports a copy into the export directory
+PASS editing/file-format-copy - Ctrl+Shift+C formatted copy owns the nested clipboard with HTML + plain text
+PASS editing/file-name-live - typing the title updates the shown file name live (dirty form)
+PASS editing/file-rename-dedupe - saving a duplicate title renames the file with the ' (2)' suffix
+PASS editing/group-view - group view 报表 shows its 3 templates
+PASS editing/import-portal - Ctrl+I asks the FileChooser portal for multiple files
+PASS editing/import-created - both picked files imported into the current group, auto-generated Keys, marked auto-imported
+PASS editing/import-selected - the first imported template is selected afterwards
+PASS editing/import-cancel - cancelling the picker imports nothing
+PASS editing/drop-received - dropping the file on the manager window delivers one external path (attempt 1)
+PASS editing/drop-imported - the dropped 周报.xlsx is copied into 报表, listed, with an auto-generated Key marked auto-imported
+PASS editing/blank-md - new blank md: title becomes the file name, Key suggested from the title
+PASS editing/blank-md-db - Key 'notes' was suggested from the title
+PASS editing/blank-xlsx - new blank xlsx created in the group
+PASS editing/blank-key-conflict - a duplicate Key keeps the dialog open with KEY_CONFLICT
+PASS editing/group-new-focus - the new-group dialog focuses its name field
+PASS editing/dialog-focus-cycle - Tab cycles through the dialog's controls and back to the name field (5 presses; focus trapped)
+PASS editing/group-create - group created
+PASS editing/group-duplicate - a sibling with the same name is refused in place (GROUP_NAME_CONFLICT); the dialog stays
+PASS editing/group-esc - Esc closes the dialog without changes
+PASS editing/group-delete-preview - deleting 运维 previews 3 items and 1 child group
+PASS editing/group-delete - confirmed: one transaction moves 3 items and 1 group up
+PASS editing/group-delete-suffix - the moved child got the ' (2)' suffix next to the existing top-level nginx
+PASS editing/group-rename - F2 renames the current group
+PASS editing/probe-no-content - probe output carries no bodies, titles, keys or file names
+PASS editing/log-no-content - diagnostic log carries operation codes only
+PASS editing/stderr-clean - no panics or errors on stderr
+PASS editing/quit - clean quit (exit status 0)
+FAIL host/ime-data-untouched - user fcitx5/Rime files changed during the run: /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/009981.log 
+===== summary: 79 passed, 1 failed, 0 notes, total 69166 ms
+exit=1
+
+######## eshots
+session eshots: 19002 ms (kwin exit 0)
+PASS eshots/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS eshots/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS eshots/isolation-dbus - private D-Bus session bus
+PASS eshots/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS eshots/editing-text-snippet-light - captured editing-text-snippet-light.png
+PASS eshots/editing-sensitive-light - captured editing-sensitive-light.png
+PASS eshots/editing-file-template-light - captured editing-file-template-light.png
+PASS eshots/editing-group-dialog-light - captured editing-group-dialog-light.png
+PASS eshots/editing-text-snippet-dark - captured editing-text-snippet-dark.png
+PASS eshots/editing-sensitive-dark - captured editing-sensitive-dark.png
+PASS eshots/editing-file-template-dark - captured editing-file-template-dark.png
+PASS eshots/editing-group-dialog-dark - captured editing-group-dialog-dark.png
+PASS host/ime-data-untouched - user fcitx5/Rime files unchanged
+===== summary: 13 passed, 0 failed, 0 notes, total 19014 ms
+exit=0
+
+######## manager
+session manager: 19861 ms (kwin exit 0)
+PASS manager/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS manager/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS manager/isolation-dbus - private D-Bus session bus
+PASS manager/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS manager/seed - manager fixtures written (groups, tags, pinned, sensitive, md template, 2 trashed)
+PASS manager/startup - resident process ready
+PASS manager/open - manager window opened
+PASS manager/library-loaded - left bar counts: 10 rows, 8 active, 2 trashed, 3 groups, 8 visible
+PASS manager/scan-on-open - template directory scanned when the window opens (no unexpected changes)
+PASS manager/first-selected - first list row selected on load
+PASS manager/key-down - Down moves the selection (cmd=move)
+PASS manager/key-ctrl-jk - Ctrl+J / Ctrl+K move the selection
+PASS manager/search-focus - Ctrl+F focuses the search field
+PASS manager/search-key - search by Key substring: 2 matches
+PASS manager/search-esc-clears - Esc clears the query: back to 8 rows
+PASS manager/search-sensitive-body - body match finds the sensitive snippet (1 row) without showing the body
+PASS manager/view-pinned - Ctrl+2 pinned view: 1 row
+PASS manager/view-recent - Ctrl+3 recent view: 1 used snippet
+PASS manager/type-text - Ctrl+T text filter: 7 text snippets (8 active minus the md template)
+PASS manager/type-file - Ctrl+T file filter: the md template only
+PASS manager/group-filter - stepping to the nested group shows its 2 snippets (group view)
+PASS manager/view-ungrouped - ungrouped view: loose-one, pin-me, pw, weekly template
+PASS manager/view-tag - tag view lists its snippets
+PASS manager/view-trash - Ctrl+4 trash view lists the 2 trashed snippets
+PASS manager/restore - Ctrl+R restores the selected trashed snippet
+PASS manager/restore-reload - library reloaded: 9 active, 1 trashed
+PASS manager/purge-confirm - Delete in trash opens the purge confirmation
+PASS manager/purge-cancel - Esc cancels: nothing purged
+PASS manager/purge-confirmed - Enter confirms: the trashed snippet is permanently deleted
+PASS manager/purge-reload - library reloaded: 9 active, 0 trashed
+PASS manager/move-to-trash - Delete in a normal view moves the selection to the trash
+PASS manager/move-reload - library reloaded: 8 active, 1 trashed
+PASS manager/empty-confirm - Ctrl+Shift+Delete asks to empty the trash, showing the count
+PASS manager/empty-confirmed - Enter confirms: trash emptied
+PASS manager/empty-reload - library reloaded: 0 trashed
+PASS manager/new-form - Ctrl+N opens the new-snippet form on the right
+PASS manager/new-form-focus - focus is in the first input (Key): typing reaches it
+PASS manager/new-form-esc-confirm - Esc on the typed-into form asks before discarding
+PASS manager/new-form-esc - confirming closes the form and returns to the library
+PASS manager/shortcuts - Ctrl+/ opens the shortcut list
+PASS manager/alt-o - Alt+O in the manager summons the quick search
+PASS manager/alt-o-close - Esc closes the overlay again
+PASS manager/edit-request - Ctrl+E from the quick search: manager receives the edit request and selects the item
+PASS manager/edit-request-kind - request kind=edit
+PASS manager/quit - clean quit (exit status 0)
+PASS manager/probe-no-content - probe output carries no body, title, key, group or tag text
+PASS manager/log-no-content - diagnostic log carries codes only
+PASS manager/stderr-clean - no panics or errors on stderr
+FAIL host/ime-data-untouched - user fcitx5/Rime files changed during the run: /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/009981.log 
+===== summary: 48 passed, 1 failed, 0 notes, total 19879 ms
+exit=1
+
+######## app
+session app: 10391 ms (kwin exit 0)
+PASS app/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS app/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS app/isolation-dbus - private D-Bus session bus
+PASS app/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS app/portal-stand-in - portal stand-in owns org.freedesktop.portal.Desktop
+PASS app/seed - sample data written to the private XDG_DATA_HOME
+PASS app/startup - resident process reached ready (--background, no window)
+PASS app/no-window-at-start - --background opens no window
+PASS app/ipc-socket - single-instance socket created (0600)
+PASS app/startup-order - log → core → platform → gpui theme → ready (platform-started before theme before ready)
+PASS app/tray-unavailable-startup - no StatusNotifierWatcher on the bus and the app still started
+PASS app/theme-default - default preference system resolves to botanical-light (nested KWin has no dark portal)
+PASS app/toggle-forward - --toggle forwarded through IPC (exit 0)
+PASS app/toggle-open - quick search layer-shell window opened and rendered its first frame
+PASS app/toggle-close - second --toggle destroys the quick search window
+PASS app/escape-closes - Esc inside the exclusive-keyboard overlay closes it
+PASS app/latency-first - first toggle to first frame 433.5 ms (≤ 500)
+PASS app/latency-samples - 20 subsequent toggles measured (got 20)
+PASS app/latency-data - first=433.5 ms; subsequent (sorted) ms: 29.8 30.0 30.2 30.3 31.0 31.0 31.1 31.7 32.0 32.6 32.7 33.1 33.1 33.6 33.8 35.1 35.2 36.5 37.1 43.1 
+PASS app/latency-p95 - subsequent toggles p95 37.1 ms, max 43.1 ms (p95 ≤ 100)
+PASS app/manager-open - --show-manager opens the manager toplevel
+PASS app/manager-activate - second --show-manager activates the existing window
+PASS app/manager-single - still exactly one manager window created
+PASS app/new-snippet-route - --new-snippet (tray 'new snippet' command) routes the existing manager to the new-snippet form
+PASS app/about-route - --about routes to settings/about
+PASS app/theme-toggle - left-sidebar theme button switches to ember-dark
+PASS app/theme-persisted - toggle saved theme=dark in settings
+PASS app/manager-close - manager closed through xdg_toplevel.close
+PASS app/alive-after-close - process still running after the manager window closed
+PASS app/toggle-after-close - --toggle still opens the quick search after the manager closed
+PASS app/manager-reopen - --show-manager creates a new manager after the old one was destroyed
+PASS app/quit-forward - --quit forwarded (exit 0)
+PASS app/quit-exit - process exited with status 0 after --quit (got 0)
+PASS app/quit-socket - IPC socket removed on quit
+PASS app/quit-no-instance - --quit with no running instance exits 0 without starting one
+PASS app/first-frame-dark - restart with saved dark: ember-dark applied before the first window
+PASS app/system-first-frame - system preference + dark desktop: manager first frame is ember-dark
+PASS app/system-live-light - desktop switches to light: open windows switch to botanical-light live
+PASS app/system-live-quick-search - quick search opened afterwards uses botanical-light
+PASS app/system-no-window-change - desktop switched while no window was open: next window opens ember-dark
+PASS app/system-cold-start - cold start with dark desktop: manager first frame is ember-dark
+PASS app/db-error-page - manager shows the database error page (DB_OPEN_FAILED)
+PASS app/db-error-quick-search - quick search shows the same error
+PASS app/db-error-alive - process keeps running with the database unavailable
+PASS app/log-no-content - diagnostic log contains no sample text (codes only)
+PASS host/ime-data-untouched - user fcitx5/Rime files unchanged
+===== summary: 46 passed, 0 failed, 0 notes, total 10403 ms
+exit=0
+
+######## quick
+session quick: 31053 ms (kwin exit 0)
+PASS quick/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS quick/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS quick/isolation-dbus - private D-Bus session bus
+PASS quick/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS quick/seed - sample + quick-search fixtures written to the private XDG_DATA_HOME ()
+PASS quick/startup - resident process ready
+PASS quick/first-character - typing as soon as the overlay has focus: query length 3, nothing lost
+PASS quick/first-character-order - query grew 1 → 2 → 3 (no reset after the window opened)
+PASS quick/escape-closes - Esc destroys the overlay
+PASS quick/escape-returns-focus - focus returned to the previous window: it received only 'z' (got 'z')
+PASS quick/arrow-down - Down moves the selection to index 1
+PASS quick/ctrl-j-k - Down, Ctrl+J, Up, Ctrl+K select 1 → 2 → 1 → 0
+PASS quick/kind-switch - moving over text and file items reports both kinds (footer hints follow the kind)
+PASS quick/enter-copy - Enter on a text snippet: copied (action=copy-text result=copied usage=1 code= ms=1.6)
+PASS quick/enter-closes - window closed after the copy
+PASS quick/enter-clipboard - clipboard holds the snippet text
+PASS quick/enter-counted - usage count +1 (0 → 1)
+PASS quick/ac03-pasted - Ctrl+Enter: result=pasted (action=paste-text result=pasted usage=2 code= ms=251.6)
+PASS quick/ac03-closed-before-paste - overlay destroyed by the paste flow before injecting
+PASS quick/ac03-target - previous window's input received 'hello' (got 'hello')
+PASS quick/ac03-clipboard - clipboard is 'hello'
+PASS quick/ac03-counted-once - usageCount increased by exactly 1 (1 → 2)
+PASS quick/ctrl-digit - Ctrl+1 on a text snippet pastes row 1 (action=paste-text result=pasted usage=3 code= ms=251.6)
+PASS quick/ctrl-digit-target - previous window received 'hello' (got 'hello')
+PASS quick/ac35-copied - autoPaste=false: Ctrl+Enter only copies (action=paste-text result=copied usage=4 code= ms=1.4)
+PASS quick/ac35-notice - notice “自动粘贴已在设置中关闭” shown before closing
+PASS quick/ac35-closes - window closes after the notice
+PASS quick/ac35-no-ctrl-v - no Ctrl+V was sent: previous window stayed empty (got '')
+PASS quick/ac35-counted - copy still counted (3 → 4)
+PASS quick/format-md - Enter on the md template: formatted copy (action=format-copy result=copied usage=1 code= ms=1.1)
+PASS quick/format-md-counted - counted once (0 → 1)
+PASS quick/format-md-text/html - md offers text/html
+PASS quick/format-md-text/plain - md offers text/plain
+PASS quick/format-md-text/plain;charset=utf-8 - md offers text/plain;charset=utf-8
+PASS quick/format-md-html - md text/html is the converted table (contains <table>)
+PASS quick/format-xlsx - Enter on the xlsx template: formatted copy (action=format-copy result=copied usage=1 code= ms=2.0)
+PASS quick/format-xlsx-counted - counted once (0 → 1)
+PASS quick/format-xlsx-XML Spreadsheet - xlsx offers XML Spreadsheet
+PASS quick/format-xlsx-text/html - xlsx offers text/html
+PASS quick/format-xlsx-text/plain - xlsx offers text/plain
+PASS quick/format-xlsx-tsv - xlsx text/plain is the TSV grid
+PASS quick/format-pdf - Enter on the pdf template: formatted copy (action=format-copy result=copied usage=1 code= ms=1.8)
+PASS quick/format-pdf-counted - counted once (0 → 1)
+PASS quick/format-pdf-uri - other file offers text/uri-list
+PASS quick/format-pdf-path - text/uri-list points at the template file
+PASS quick/too-large - xlsx over 50,000 cells: FORMAT_COPY_TOO_LARGE (action=format-copy result=error code=FORMAT_COPY_TOO_LARGE ms=119.6)
+PASS quick/too-large-stays - window stays open with the error
+PASS quick/too-large-not-counted - usage unchanged (0 → 0)
+PASS quick/export - Shift+Enter exports (action=export result=exported counted=true ms=0.9)
+PASS quick/export-stays-open - window stays open showing the path
+PASS quick/export-file - export directory has qxlsx_2026-11-12.xlsx
+PASS quick/export-counted - export counted once (1 → 2)
+PASS quick/export-no-overwrite - second export gets ' (2)' and does not overwrite
+PASS quick/text-no-export-open - Shift+Enter and Ctrl+O do nothing on a text snippet
+PASS quick/open - Ctrl+O opens with the default application (action=open result=opened ms=25.4)
+PASS quick/open-xdg - xdg-open called once with one argument
+PASS quick/open-closes - window closed after opening
+PASS quick/open-not-counted - open is not counted (1 → 1)
+PASS quick/edit - Ctrl+E closes the overlay and asks the manager to edit the item
+PASS quick/empty-state - no results for an unknown query (empty state with the create action)
+PASS quick/empty-no-write - Enter / Ctrl+Enter / Ctrl+1 do nothing without results
+PASS quick/new-from-query - Ctrl+N opens the manager's new-snippet form with the normalized key prefilled
+PASS quick/ac04-degraded - Ctrl+Enter without injector: degraded X11_AUTOMATION_UNAVAILABLE (action=paste-text result=degraded usage=5 code=X11_AUTOMATION_UNAVAILABLE ms=1.3)
+PASS quick/ac04-notice - capability notice shown in the overlay, then it closes
+PASS quick/ac04-clipboard - text written to the clipboard
+PASS quick/ac04-no-ctrl-v - no Ctrl+V sent (previous window empty, got '')
+PASS quick/ac04-counted - usage +1 (4 → 5)
+PASS quick/focus-after-frame-data - toggle→first frame vs toggle→keyboard focus, gap per open (ms): 42.6 17.1 24.9 23.5 30.1 15.0 14.7 16.1 13.0 13.7 14.8 13.8 14.5 13.0 25.3 
+PASS quick/probe-no-content - probe output never contains queries or snippet text
+PASS quick/log-no-content - diagnostic log contains codes only (no query, title or content)
+PASS host/ime-data-untouched - user fcitx5/Rime files unchanged
+===== summary: 71 passed, 0 failed, 0 notes, total 31065 ms
+exit=0
+
+######## ime
+session ime: 39276 ms (kwin exit 0)
+PASS ime/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS ime/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS ime/isolation-dbus - private D-Bus session bus
+PASS ime/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS ime/paster-ready - app created + warmed its fake_input device while the IME was active
+PASS ime/control - IME commits Chinese before the app starts
+PASS ime/warmup-keeps-mode - after app warm-up 'nihao'+space still commits 你好 (got '你好你好')
+PASS ime/qs-open - quick search overlay focused with fcitx5 running
+PASS ime/qs-ime-active - fcitx5/Rime composes in the overlay: 'nihao'+space committed 2 characters
+PASS ime/qs-enter-composing - Enter during composition: no result action, overlay still open
+PASS ime/qs-committed - the input method committed the raw letters into the query (length 5)
+PASS ime/qs-enter-after-commit - the next Enter (no composition) copies the selected snippet
+PASS ime/qs-clipboard - clipboard holds that snippet
+PASS ime/form-title - Rime commits 你好 into the title input (2 characters)
+PASS ime/editor-commit - Rime commits 你好 into the code editor (6 UTF-8 bytes)
+PASS ime/editor-escape-composing - Esc during composition goes to the input method, not to the editor's Tab release
+PASS ime/editor-composition-cancelled - the cancelled composition left the body unchanged (6 bytes)
+PASS ime/negative-control - a bare Shift tap switches to English (got 'nihao '), so the warm-up check is discriminating
+FAIL host/ime-data-untouched - user fcitx5/Rime files changed during the run: /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/009981.log 
+===== summary: 18 passed, 1 failed, 0 notes, total 39404 ms
+exit=1

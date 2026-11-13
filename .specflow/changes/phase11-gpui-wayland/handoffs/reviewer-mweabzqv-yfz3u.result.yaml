@@ -1,0 +1,20 @@
+task_id: reviewer-mweabzqv-yfz3u
+lease_id: lease-mweabzqv-5qlqj
+outcome: completed
+summary: >-
+  G5b snippet-editing 审查：cargo test --workspace 与 src-tauri 全过，隔离嵌套 KWin --only editing 复跑 80/0。
+  功能对等表与 Design Conformance 通过；Primary 按钮改动、界面差异、单测覆盖项均可接受；host/ime-data-untouched 确为宿主 fcitx5 写 Rime userdb。
+  按人工决策，CRLF 保存归一化未实现，作为 implementation_defect（medium）判 repair。
+evidence:
+  changed_files:
+    - .specflow/changes/phase11-gpui-wayland/reviews/reviewer-mweabzqv-yfz3u.md
+    - .specflow/changes/phase11-gpui-wayland/handoffs/reviewer-mweabzqv-yfz3u.result.yaml
+  test_results:
+    - "cargo test --workspace：全部通过"
+    - "cd src-tauri && cargo test：11 passed"
+    - "tools/acceptance/run.sh --only editing：80 passed / 0 failed"
+unresolved_issues:
+  - "Finding #1（medium, implementation_defect）：保存时原正文为纯 CRLF 则把裸 \\n 统一为 \\r\\n，LF/混用不改写，需单元测试。"
+  - "6.7 实机项 pending_human（含关闭窗口未保存确认、深色截图对照）。"
+verdict: repair
+category: implementation_defect

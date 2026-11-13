@@ -154,9 +154,15 @@ k "type abc"
 check manager/new-form-focus "focus is in the first input (Key): typing reaches it" \
   wait_for app.log 'manager-form-input field=key len=3' 3
 n=$(count app.log 'manager-route route=library')
+# G5b: the form now has unsaved input, so Esc asks before discarding it (unsaved-leave confirmation).
 k escape
-check manager/new-form-esc "Esc closes the form and returns to the library" \
+check manager/new-form-esc-confirm "Esc on the typed-into form asks before discarding" \
+  wait_for app.log 'manager-dialog kind=unsaved' 3
+sleep 0.5
+k enter
+check manager/new-form-esc "confirming closes the form and returns to the library" \
   wait_count app.log 'manager-route route=library' $((n + 1)) 3
+sleep 0.8
 press "chord ctrl+slash" 'manager-route route=shortcuts'
 check manager/shortcuts "Ctrl+/ opens the shortcut list" wait_for app.log 'manager-route route=shortcuts' 3
 k "chord alt+o"

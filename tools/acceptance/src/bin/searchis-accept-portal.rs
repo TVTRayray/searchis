@@ -5,6 +5,10 @@
 //! 用法：`searchis-accept-portal <light|dark>`，之后从标准输入逐行读取 `light` / `dark`
 //! 切换外观并发出 `SettingChanged`。就绪后在标准输出打印 `PORTAL_READY`，每次切换打印
 //! `PORTAL_SET <scheme>`。
+//!
+//! G5b：另实现 `org.freedesktop.portal.FileChooser.OpenFile`（xdg-desktop-portal 的文件选择替身）。
+//! 环境变量 `PORTAL_PICK_LIST` 指向一个文本文件，每行一个绝对路径，作为“用户选中的文件”返回；
+//! 文件为空或不存在时按“用户取消”应答。每次请求打印 `PORTAL_PICK n=<条数> multiple=<bool>`。
 
 use std::collections::HashMap;
 use std::io::BufRead as _;
@@ -75,11 +79,74 @@ impl Settings {
     }
 }
 
+/// 文件选择替身。
+struct FileChooser {
+    list: Option<std::path::PathBuf>,
+}
+
+#[zbus::interface(name = "org.freedesktop.portal.FileChooser")]
+impl FileChooser {
+    #[zbus(name = "OpenFile")]
+    fn open_file(
+        &self,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        _parent_window: String,
+        _title: String,
+        options: HashMap<String, OwnedValue>,
+    ) -> zbus::fdo::Result<zbus::zvariant::OwnedObjectPath> {
+        let sender = header.sender().map(|s| s.to_string()).unwrap_or_default();
+        let token = options
+            .get("handle_token")
+            .and_then(|v| String::try_from(v.try_clone().ok()?).ok())
+            .unwrap_or_else(|| "t".into());
+        let multiple = options.get("multiple").and_then(|v| bool::try_from(v).ok()).unwrap_or(false);
+        let path = format!(
+            "/org/freedesktop/portal/desktop/request/{}/{token}",
+            sender.trim_start_matches(':').replace('.', "_")
+        );
+        let uris: Vec<String> = self
+            .list
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .unwrap_or_default()
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(|l| format!("file://{l}"))
+            .collect();
+        println!("PORTAL_PICK n={} multiple={multiple}", uris.len());
+        let conn = conn.clone();
+        let reply_path = path.clone();
+        // 应答在方法返回之后发出（ashpd 先订阅 Response 再调用 OpenFile）。
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let code: u32 = if uris.is_empty() { 1 } else { 0 };
+            let mut results: HashMap<&str, Value<'_>> = HashMap::new();
+            results.insert("uris", Value::from(uris));
+            let _ = zbus::block_on(conn.emit_signal(
+                Some(sender.as_str()),
+                reply_path.as_str(),
+                "org.freedesktop.portal.Request",
+                "Response",
+                &(code, results),
+            ));
+        });
+        zbus::zvariant::OwnedObjectPath::try_from(path).map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
+    }
+
+    #[zbus(property, name = "version")]
+    fn version(&self) -> u32 {
+        4
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let initial = std::env::args().nth(1).as_deref().and_then(scheme).ok_or("usage: searchis-accept-portal <light|dark>")?;
     let state = Arc::new(Mutex::new(initial));
     let conn = zbus::blocking::connection::Builder::session()?
         .serve_at(PATH, Settings { scheme: Arc::clone(&state) })?
+        .serve_at(PATH, FileChooser { list: std::env::var_os("PORTAL_PICK_LIST").map(Into::into) })?
         .name("org.freedesktop.portal.Desktop")?
         .build()?;
     println!("PORTAL_READY");

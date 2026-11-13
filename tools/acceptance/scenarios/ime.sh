@@ -71,6 +71,28 @@ k enter 0.8
 check ime/qs-enter-after-commit "the next Enter (no composition) copies the selected snippet" \
   wait_for qs.log 'quick-search-action action=copy-text result=copied' 5
 check ime/qs-clipboard "clipboard holds that snippet" test "$(timeout 5 wl-paste -n 2>/dev/null)" = ime-check
+# ---------------------------------------------------------------- G5b: Chinese input in the manager form and code editor
+# Ctrl+N form: the title input and the gpui-kit code editor accept Rime commits; while composing, Esc belongs to
+# the input method (the editor's Tab-release Esc must not fire).
+timeout 10 "$APP_BIN" --new-snippet >/dev/null 2>&1
+wait_for qs.log 'manager-field-focus field=key' 8
+sleep 1
+k tab 0.5
+k "type nihao" 0.8
+k space 0.8
+check ime/form-title "Rime commits 你好 into the title input (2 characters)" \
+  bash -c "grep 'manager-form-input field=title' qs.log | tail -1 | grep -q 'len=2$'"
+k tab 0.5
+k "type nihao" 0.8
+k space 0.8
+check ime/editor-commit "Rime commits 你好 into the code editor (6 UTF-8 bytes)" \
+  bash -c "grep 'manager-form-input field=editor' qs.log | tail -1 | grep -q 'len=6$'"
+k "type nihao" 0.8
+k escape 0.8
+check ime/editor-escape-composing "Esc during composition goes to the input method, not to the editor's Tab release" \
+  bash -c "! grep -q 'manager-editor-escape' qs.log"
+check ime/editor-composition-cancelled "the cancelled composition left the body unchanged (6 bytes)" \
+  bash -c "grep 'manager-form-input field=editor' qs.log | tail -1 | grep -q 'len=6$'"
 timeout 10 "$APP_BIN" --quit >/dev/null 2>&1
 wait_exit "$qs" 10 >/dev/null
 # Negative control: a bare Shift tap (what a key-based warm-up would send) toggles Rime to

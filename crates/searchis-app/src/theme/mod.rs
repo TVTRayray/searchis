@@ -5,6 +5,7 @@
 //! 外观观察者调用 [`sync_system_appearance`] 实时切换（所有窗口一起刷新）。
 
 pub mod motion;
+pub mod syntax;
 pub mod system;
 pub mod tokens;
 
@@ -234,6 +235,8 @@ fn configure_kit_theme(cx: &mut App, palette: Palette, reduced_motion: bool) {
         c.danger_hover = t.danger.hsla();
         c.danger_active = t.danger.hsla();
 
+        // 代码编辑器语法高亮只取语法高亮 token（G5b）。
+        theme.highlight_theme = syntax::highlight_theme(t);
         theme.font_family = font::BODY.into();
         theme.mono_font_family = font::MONO.into();
         theme.radius = px(radius::ROW);

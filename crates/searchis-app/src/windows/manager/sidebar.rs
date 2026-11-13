@@ -165,7 +165,7 @@ impl ManagerWindow {
         if let Some(count) = count {
             row = row.child(count_label(count, cx));
         }
-        row.on_click(cx.listener(move |this, _, _, cx| this.set_filter(target.clone(), cx)))
+        row.on_click(cx.listener(move |this, _, window, cx| this.set_filter(target.clone(), window, cx)))
             .into_any_element()
     }
 
@@ -208,7 +208,7 @@ impl ManagerWindow {
                 "manager-group-add",
                 IconName::Plus,
                 "新建分组",
-                cx.listener(|this, _, _, cx| this.request_group_dialog(None, cx)),
+                cx.listener(|this, _, window, cx| this.request_group_dialog(None, window, cx)),
                 cx,
             ));
         let mut section = div().flex().flex_col().child(header);
@@ -277,7 +277,7 @@ impl ManagerWindow {
                     .text_color(if active { t.accent.hsla() } else { t.fg_secondary.hsla() }),
             )
             .child(div().flex_1().min_w_0().truncate().child(group.name.clone()))
-            .on_click(cx.listener(move |this, _, _, cx| this.set_filter(Filter::Group(select_id.clone()), cx)));
+            .on_click(cx.listener(move |this, _, window, cx| this.set_filter(Filter::Group(select_id.clone()), window, cx)));
 
         let mut row = div()
             .id(("manager-group-row", tree.index))
@@ -295,15 +295,39 @@ impl ManagerWindow {
         if can_add_child(group) {
             // 悬停时显示“新建子分组”，其余时间让位给计数（树深最多 3 层，第 3 层不提供）。
             row = row.child(
-                div().flex_none().invisible().group_hover(hover_group, |s| s.visible()).child(small_icon_button(
+                div().flex_none().invisible().group_hover(hover_group.clone(), |s| s.visible()).child(small_icon_button(
                     ("manager-group-add-child", tree.index),
                     IconName::Plus,
                     "新建子分组",
-                    cx.listener(move |this, _, _, cx| this.request_group_dialog(Some(add_id.clone()), cx)),
+                    cx.listener(move |this, _, window, cx| this.request_group_dialog(Some(add_id.clone()), window, cx)),
                     cx,
                 )),
             );
         }
+        // 悬停时显示“重命名或移动”“删除分组”（Tauri 版 `GroupTree` 的行内动作）。
+        let edit_group = group.clone();
+        let delete_group = group.clone();
+        row = row.child(
+            div()
+                .flex()
+                .flex_none()
+                .invisible()
+                .group_hover(hover_group, |s| s.visible())
+                .child(small_icon_button(
+                    ("manager-group-edit", tree.index),
+                    IconName::Pencil,
+                    "重命名或移动",
+                    cx.listener(move |this, _, window, cx| this.open_group_dialog(Some(edit_group.clone()), None, window, cx)),
+                    cx,
+                ))
+                .child(small_icon_button(
+                    ("manager-group-delete", tree.index),
+                    IconName::Trash,
+                    "删除分组",
+                    cx.listener(move |this, _, window, cx| this.confirm_delete_group(delete_group.clone(), window, cx)),
+                    cx,
+                )),
+        );
         let row = row.child(count_label(group.snippet_count.max(0) as usize, cx));
         if active { row.bg(t.selected_bg.hsla()) } else { row.hover(|s| s.bg(t.selected_bg.hsla().opacity(0.5))) }
             .into_any_element()
@@ -324,7 +348,7 @@ impl ManagerWindow {
             }))
             .child(div().flex_1().min_w_0().truncate().child("未分组"))
             .child(count_label(self.library.counts.ungrouped, cx));
-        row.on_click(cx.listener(|this, _, _, cx| this.set_filter(Filter::Ungrouped, cx)))
+        row.on_click(cx.listener(|this, _, window, cx| this.set_filter(Filter::Ungrouped, window, cx)))
             .into_any_element()
     }
 
