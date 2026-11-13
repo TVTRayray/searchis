@@ -54,6 +54,7 @@ Searchis 现由 Tauri 2 + React（WebKitGTK）实现，平台集成按 X11 设�
 - [x] gpui-kit `test-support` 镜像滞后：G1 实测 rsproxy 已同步 gpui-fast 0.1.14，未覆盖源，问题关闭。
 - [x] fake_input 授权（2026-11-11 人工决策 A）：KWin 6.8.1 实测不按 `.desktop` 的 `X-KDE-Wayland-Interfaces` 限制 fake_input。`wayland-platform` 场景改为“fake_input 不可用时退化”（协议缺失/连接失败/设备失效，以 paster 单元测试为证据），`.desktop` 保留声明以兼容会限制的 KWin；宪法 §5、PRD D-21 同步改述。无产品代码改动。
 - [x] CRLF 换行保真（2026-11-13 人工决策）：gpui-kit 编辑器在 CRLF 正文中按 Enter 插入 `\n`。保存时若原正文为纯 CRLF，则把正文中的裸 `\n` 统一为 `\r\n`；原正文为 LF 或已混用时不改写。由 `snippet-editing` 修复轮实现并以单元测试覆盖。
+- [x] 管理窗口快捷键（2026-11-13 人工确认）：采用 G5a/G5b 定义的 `crates/searchis-app/src/windows/manager/keys.rs` `SHORTCUTS` 全部键位（Ctrl+F/J/K/N/E/S/R/T/O/I、Ctrl+1～4、Ctrl+[ ]、Ctrl+/ 或 F1、Ctrl+Shift+C/H/O/E/M/X/N/Delete、Delete、Shift+Delete、F2、Esc→Tab）；`settings-onboarding` 速查对话框以此为准，并把文案「显示 / 隐蔽」改为「显示 / 隐藏」。
 
 ## Source Requirements
 
