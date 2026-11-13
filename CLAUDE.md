@@ -14,4 +14,4 @@
 - Subagents are forbidden unless the task package is a read-only subagent task dispatched by the orchestrator.
 - On ambiguous requirements, architecture/security risk, out-of-scope edits, or blockers: write `outcome: needs_decision` (or `blocked`) in the result and stop.
 - On-device checks (KDE shortcut, real clipboard, auto-paste into real apps, tray, real fcitx5 input, device screenshots) are marked `pending_human` in QA, never automated without explicit approval.
-- CLI: `node /home/ray/Projects/CodeRepo/spec-workflow-searchis/dist/cli.js <command>` (worktree of spec-workflow on branch `searchis-gpui`; do not use the main spec-workflow checkout).
+- CLI: `.spec-workflow/bin/specflow <command>` from the repo root (vendored, read-only runtime committed with the project; never edit `.spec-workflow/` or use another SpecFlow checkout).

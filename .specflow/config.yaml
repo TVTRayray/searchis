@@ -66,21 +66,20 @@ quality:
 
 agents:
   planner: { adapter: manual }
-  implementer: { adapter: herdr }
-  reviewer: { adapter: herdr }
+  implementer: { adapter: hc }
+  reviewer: { adapter: hc }
 
-# 2026-11-11: the searchis workspace runs on herdr-app + hc. This adapter only detects the legacy
-# `herdr` CLI (HERDR_ENV=1), so dispatch records adapter_fallback and the orchestrator launches
-# workers with `hc run --bg` using `specflow prompt` (see .specflow/ORCHESTRATOR.md §5).
-# kind/args/spec_args below still define each worker's agent and model.
-herdr:
-  kind:
-    planner: claude
-    implementer: claude
-    reviewer: claude # 2026-10-19: Pi provider unavailable, reviews on Claude Sonnet 5.5
+# 2026-11-13: `specflow dispatch` launches workers through herdr-core (`hc run --bg --outlive-parent`)
+# with the task prompt as the launch argument; see .spec-workflow/docs/03-guides/configuration.md.
+# Launch failures fall back to a manual handoff (history: adapter_fallback).
+hc:
+  command:
+    planner: [claude]
+    implementer: [claude]
+    reviewer: [claude] # 2026-10-19: Pi provider unavailable, reviews on Claude Sonnet 5.5
   # Workers start in their default permission mode; permission prompts are answered by the human
-  # in the worker pane. To opt in to a less interactive mode, the human may set e.g.
-  # args: { implementer: [--permission-mode, acceptEdits] }
+  # in the worker terminal. To opt in to a less interactive mode, the human may add e.g.
+  # [--permission-mode, acceptEdits] to a role's args.
   args:
     implementer: [--model, claude-sonnet-5-5] # coding workers on Sonnet 5.5 (2026-10-16)
     reviewer: [--model, claude-sonnet-5-5]
@@ -92,11 +91,19 @@ herdr:
     app-shell: { implementer: [--model, claude-opus-5-5] }
     quick-search: { implementer: [--model, claude-opus-5-5] }
     snippet-editing: { implementer: [--model, claude-opus-5-5] }
-  # Herdr panes start from the server environment; forward the proxy that the orchestrator's
-  # Claude Code session has, otherwise Pi's model requests fail with "fetch failed".
+  # hc terminals start from the core's environment, not the orchestrator's: forward the proxy.
   inherit_env: [HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY, http_proxy, https_proxy, all_proxy, no_proxy]
-  direction: down
-  start_timeout_ms: 60000
+  # Constraints every worker needs, previously pasted by hand into each launch (ORCHESTRATOR.md §5).
+  prompt_append:
+    all: >-
+      先读 CLAUDE.md、.agent/AGENT.md，以及本 change 目录下 contracts/ 中与目标 spec 对应的 NN-<spec>.md（合同中的「仅限」约束同样适用）。
+      安全约束：不得在真实 KDE 会话注入按键、写真实剪贴板、注册真实全局快捷键；GUI/系统集成验证只走 tools/acceptance/run.sh（私有 D-Bus + 嵌套 kwin_wayland --virtual）。
+      带 glob 的 shell 参数一律加单引号。
+    reviewer: >-
+      只读审查：除本 change 目录下 reviews/ 与 handoffs/ 的结果文件外不改任何文件。
+      `## Design Conformance` 节逐条给出结果（[x] / pass / 通过），实机项标 pending_human。
+      报告中不得出现模板占位短语「token 合规检查」「视觉验收清单逐条结果」（runtime 会拒绝导入），改写为「token 合规：」。
+  # report_to: orchestrator # only when the orchestrator terminal is started with --name orchestrator (manual §8.2)
 
 routing:
   planner: planner
