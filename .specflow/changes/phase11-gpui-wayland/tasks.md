@@ -78,10 +78,10 @@
 
 ## tauri-retirement: G7 下线 Tauri/Node 工具链与发布打包
 
-- [ ] 8.1 删除 `src/`、`src-tauri/`、`e2e/`、Node 配置、`spike/`、`.specflow/bin/e2e-isolated.sh`；清理 core 兼容代码
-- [ ] 8.2 `packaging/`：`.desktop`（fake_input 授权）、Autostart 模板、`release.sh`（strip、SHA-256、依赖列表）
-- [ ] 8.3 README 与命令一致性；在 result 中给出 `config.yaml`/宪法/`CLAUDE.md` 的命令更新差异
-- [ ] 8.4 干净克隆构建、全部测试、嵌套 KWin 安装后能力检测
+- [x] 8.1 删除 `src/`、`src-tauri/`、`e2e/`、Node 配置、`spike/`、`.specflow/bin/e2e-isolated.sh`；清理 core 兼容代码
+- [x] 8.2 `packaging/`：`.desktop`（fake_input 授权）、Autostart 模板、`release.sh`（strip、SHA-256、依赖列表）
+- [x] 8.3 README 与命令一致性；在 result 中给出 `config.yaml`/宪法/`CLAUDE.md` 的命令更新差异
+- [x] 8.4 干净克隆构建、全部测试、嵌套 KWin 安装后能力检测
 - [ ] 8.5 实机：按 README 安装并验证 `Alt+O`、托盘、自动粘贴
 
 ## Completion Notes

@@ -107,7 +107,7 @@ impl ManagerWindow {
 }
 
 impl ManagerWindow {
-    /// 拖入文件时覆盖在窗口上的提示层（Tauri 版 `manager-drop-overlay`）：说明目标分组与大小上限。
+    /// 拖入文件时覆盖在窗口上的提示层（迁移前版本 `manager-drop-overlay`）：说明目标分组与大小上限。
     pub(super) fn drop_overlay(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
         use gpui_kit::assets::IconName;
         use gpui_kit::{

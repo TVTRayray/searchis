@@ -1,4 +1,4 @@
-//! 右栏文本片段表单（契约 35；Tauri 版 `ManagerWindow.tsx` 表单部分）：标题区（复制 / 快速粘贴 /
+//! 右栏文本片段表单（契约 35；迁移前版本 `ManagerWindow.tsx` 表单部分）：标题区（复制 / 快速粘贴 /
 //! 回收站或恢复 / 彻底删除）、基本信息（Key、标题）、文本内容（gpui-kit 代码编辑器，按语言高亮；
 //! 敏感片段默认遮挡且不载入正文）、元信息（分组、语言、别名、标签）、行为（敏感、固定）与保存栏。
 
@@ -19,7 +19,7 @@ use super::{ManagerWindow, TrashOp};
 use crate::style::{self, ButtonTier};
 use crate::theme::{active_tokens, font, radius};
 
-/// 编辑区高度（Tauri 版 CodeMirror 最小 176、最大 420）。
+/// 编辑区高度（迁移前版本 CodeMirror 最小 176、最大 420）。
 const EDITOR_HEIGHT: f32 = 300.0;
 
 fn fill_input(input: &Entity<gpui_kit::component::input::InputState>, label: &'static str, disabled: bool, mono: bool, cx: &Context<ManagerWindow>) -> AnyElement {
@@ -75,7 +75,7 @@ impl ManagerWindow {
                             .label(if form.copied { "已复制" } else { "仅复制" })
                             .on_click(cx.listener(|this, _, _, cx| this.copy_text(cx))),
                     )
-                    // Tauri 版管理窗口的“快速粘贴”同样只复制（焦点仍在管理窗口，没有粘贴目标）。
+                    // 迁移前版本管理窗口的“快速粘贴”同样只复制（焦点仍在管理窗口，没有粘贴目标）。
                     .child(
                         style::button("manager-quick-paste", ButtonTier::Primary, cx)
                             .small()

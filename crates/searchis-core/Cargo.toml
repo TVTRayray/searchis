@@ -22,7 +22,3 @@ pulldown-cmark = { version = "0.13", default-features = false, features = ["html
 [dev-dependencies]
 tempfile = "3"
 dirs = "6"
-
-[features]
-# 迁移期 E2E 构建：导出目录等测试替身（由 src-tauri 的 e2e-webdriver 特性启用）。
-e2e-webdriver = []

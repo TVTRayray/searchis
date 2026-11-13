@@ -8,7 +8,7 @@ use searchis_platform::capability::Capabilities;
 
 use crate::theme::ThemePreference;
 
-/// 字节数的人读形式（与 Tauri 版 `formatBytes` 一致）。
+/// 字节数的人读形式（与 迁移前版本 `formatBytes` 一致）。
 pub fn format_bytes(bytes: u64) -> String {
     const KB: f64 = 1024.0;
     let value = bytes as f64;
@@ -23,7 +23,7 @@ pub fn format_bytes(bytes: u64) -> String {
     }
 }
 
-/// 错误提示：`CODE：message`（Tauri 版 `errorText`）。
+/// 错误提示：`CODE：message`（迁移前版本 `errorText`）。
 pub fn error_text(error: &AppError) -> String {
     if error.code.is_empty() {
         error.message.clone()
@@ -255,7 +255,7 @@ pub fn onboarding_state(completed_at: Option<&str>) -> OnboardingState {
     }
 }
 
-/// 向导默认示例（Tauri 版向导）。
+/// 向导默认示例（迁移前版本向导）。
 pub const DEMO_KEY: &str = "hello-searchis";
 pub const DEMO_TITLE: &str = "问候名片";
 pub const DEMO_CONTENT: &str = "你好！很高兴认识你。这是我通过 Searchis 快速粘贴的第一条文本片段！";
@@ -281,7 +281,7 @@ mod tests {
     }
 
     #[test]
-    fn bytes_match_the_tauri_formatting() {
+    fn bytes_match_the_legacy_formatting() {
         assert_eq!(format_bytes(0), "0 B");
         assert_eq!(format_bytes(1023), "1023 B");
         assert_eq!(format_bytes(1536), "1.5 KB");

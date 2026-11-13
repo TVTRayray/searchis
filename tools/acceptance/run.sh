@@ -11,7 +11,7 @@
 # COPIED (cp -a) into the temp dir; the originals are only read.
 #
 # Usage: tools/acceptance/run.sh [--ime] [--no-build] [--keep-tmp] [--debug-app]
-#                                [--only main|ime|kglobalaccel|app|quick|manager|editing|settings|settingskga|onboarding|mperf|mshots|eshots|sshots|perf|shots]
+#                                [--only main|ime|kglobalaccel|app|quick|manager|editing|settings|settingskga|onboarding|packaging|mperf|mshots|eshots|sshots|perf|shots]
 # The app session (G3 app-shell), the quick session (G4 quick-search) and the perf session
 # (NFR-PERF-01/06, 100 samples each) run the real `searchis` binary, release build by default
 # (latency targets are defined for release); --debug-app uses the debug build instead.
@@ -47,7 +47,7 @@ if ((with_ime)); then
 fi
 
 want() { [[ -z "$only" || "$only" == "$1" ]]; }
-needs_app() { want app || want quick || want manager || want editing || want settings || [[ "$only" == settingskga ]] || want onboarding || want perf || [[ "$only" == mperf || "$only" == mshots || "$only" == eshots || "$only" == sshots ]] || [[ "$only" == shots ]] || { want ime && ((with_ime)); }; }
+needs_app() { want app || want quick || want manager || want editing || want settings || [[ "$only" == settingskga ]] || want onboarding || want packaging || want perf || [[ "$only" == mperf || "$only" == mshots || "$only" == eshots || "$only" == sshots ]] || [[ "$only" == shots ]] || { want ime && ((with_ime)); }; }
 if ((build)); then
   (cd "$root" && cargo build -q -p searchis-acceptance)
   if needs_app; then
@@ -166,6 +166,8 @@ want settings && SESSION_TIMEOUT=300 run_session settings settings.sh --no-globa
 # Same view against real KGlobalAccel in the nested KWin (shortcut change, conflict keeps the old one, key delivery).
 want settingskga && run_session settingskga settings-shortcut.sh
 want onboarding && SESSION_TIMEOUT=240 run_session onboarding onboarding.sh --no-global-shortcuts
+# G7 packaging: packaging/install.sh into a temp prefix, installed .desktop grant, fake_input from the installed path.
+want packaging && run_session packaging packaging.sh --no-global-shortcuts
 # NFR-PERF-02 for the manager list (10,000 snippets, 100 groups) in release; only with --only mperf.
 [[ "$only" == mperf ]] && SESSION_TIMEOUT=300 run_session mperf manager-perf.sh --no-global-shortcuts
 # Evidence screenshots of the manager window (only with --only mshots; SHOTS_DIR selects the output directory).

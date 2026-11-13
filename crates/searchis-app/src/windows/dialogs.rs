@@ -12,7 +12,7 @@ use gpui_kit::{App, Window};
 
 use crate::probe;
 
-/// Key 冲突时用户的选择（Tauri 版 `SettingsView` 导入预览）。
+/// Key 冲突时用户的选择（迁移前版本 `SettingsView` 导入预览）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConflictChoice {
     /// 用导入记录覆盖现有条目并导入。

@@ -1,4 +1,4 @@
-//! 命令行解析。命令名沿用 Tauri 版与 G2 IPC 约定（[`PlatformCommand::from_cli_flag`]）。
+//! 命令行解析。命令名沿用 迁移前版本与 G2 IPC 约定（[`PlatformCommand::from_cli_flag`]）。
 
 use searchis_platform::AppCommand as PlatformCommand;
 

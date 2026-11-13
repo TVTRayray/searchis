@@ -313,15 +313,6 @@ pub struct TemplateFormatCopyInput {
     pub auto_paste: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TemplateFormatCopyOutcome {
-    #[serde(flatten)]
-    pub paste: PasteOutcome,
-    /// 给用户的提示，如“公式已转为数值”。
-    pub notes: Vec<String>,
-}
-
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TemplateExportInput {

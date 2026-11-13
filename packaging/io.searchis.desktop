@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Searchis
+GenericName=Snippet search
+Comment=Local text snippets and file templates
+# Exec 必须是安装后可执行文件的绝对路径：KWin 按该路径把 fake_input 授权给进程。
+# 下面是占位路径；packaging/install.sh 会按 --prefix 改写为 <prefix>/bin/searchis。
+Exec=/usr/local/bin/searchis
+Icon=io.searchis
+Terminal=false
+Categories=Utility;
+StartupWMClass=io.searchis.desktop
+# 授权 searchis 使用 KWin fake_input（自动粘贴发送固定 Ctrl+V）。
+X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input

@@ -1,6 +1,6 @@
 //! XDG Autostart 条目读写（`$XDG_CONFIG_HOME/autostart/io.searchis.desktop`）。
 //!
-//! 文件名与 Tauri 版一致，已有用户的开机启动设置继续生效。读取时以文件的真实
+//! 文件名与 迁移前版本一致，已有用户的开机启动设置继续生效。读取时以文件的真实
 //! 内容判定状态（UI 以此回填，PRD FR-ONB-02 / 宪法 §5）：文件存在、未 `Hidden=true`
 //! 且未 `X-GNOME-Autostart-enabled=false` 即为启用（与 systemd-xdg-autostart-generator
 //! 及 Plasma 的判定一致）。写入使用临时文件 + rename 原子替换，写后回读校验，
@@ -241,7 +241,7 @@ mod tests {
     }
 
     #[test]
-    fn tauri_era_entries_are_read_correctly() {
+    fn legacy_era_entries_are_read_correctly() {
         let dir = tempfile::tempdir().unwrap();
         let a = autostart(dir.path());
         fs::create_dir_all(a.path().parent().unwrap()).unwrap();

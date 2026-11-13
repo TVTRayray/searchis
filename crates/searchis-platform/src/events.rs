@@ -44,7 +44,7 @@ impl AppCommand {
         }
     }
 
-    /// 解析 IPC 命令名；兼容 Tauri 版 socket 使用过的别名。
+    /// 解析 IPC 命令名；兼容 迁移前版本 socket 使用过的别名。
     pub fn from_wire(name: &str) -> Option<Self> {
         Some(match name {
             "toggle" | "search" | "open-search" => AppCommand::ToggleSearch,
@@ -58,7 +58,7 @@ impl AppCommand {
         })
     }
 
-    /// 解析命令行参数（`searchis --toggle` 等）；兼容 Tauri 版 `main.rs` 的写法。
+    /// 解析命令行参数（`searchis --toggle` 等）；兼容 迁移前版本 `main.rs` 的写法。
     pub fn from_cli_flag(flag: &str) -> Option<Self> {
         Some(match flag {
             "--toggle" | "-s" | "--search" | "--toggle-search" | "search" | "open-search"

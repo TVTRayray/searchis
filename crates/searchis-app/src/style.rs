@@ -12,7 +12,7 @@ use gpui_kit::{
 use crate::assets::{GRAIN_PATH, GRAIN_TILE_PX};
 use crate::theme::{ThemeTokens, active_tokens, font, radius};
 
-/// 纸张颗粒层：平铺纹理，按 `grain_opacity` 绘制。与 Tauri 版 `::after` 一致叠在内容之上，
+/// 纸张颗粒层：平铺纹理，按 `grain_opacity` 绘制。与 迁移前版本 `::after` 一致叠在内容之上，
 /// 但没有任何事件监听与 hitbox，不参与命中测试（等价 `pointer-events: none`）。
 /// `inset` 用于圆角表面：内缩后平铺纹理不会越出圆角。
 pub fn grain_layer(window: &Window, cx: &App, inset: Pixels) -> impl IntoElement {
@@ -213,7 +213,7 @@ pub fn card(cx: &App, child: impl IntoElement) -> AnyElement {
         .into_any_element()
 }
 
-/// 按键提示胶囊（Tauri 版 `.raycast-kbd`）：等宽 11px、输入框底色、强边框。
+/// 按键提示胶囊（迁移前版本 `.raycast-kbd`）：等宽 11px、输入框底色、强边框。
 pub fn kbd(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
     let t = active_tokens(cx);
     div()

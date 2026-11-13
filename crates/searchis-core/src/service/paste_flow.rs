@@ -3,8 +3,7 @@
 //! 顺序：写剪贴板并确认 → 通知 UI 销毁检索窗口 → 等待焦点交还（[`FOCUS_RETURN_DELAY`]）
 //! → 发送一次固定 `Ctrl + V` → 使用次数原子加 1。剪贴板写入失败时不计数、不注入；
 //! 注入不可用或失败时退化为仅复制（`X11_AUTOMATION_UNAVAILABLE`），从不报告粘贴成功。
-//! 新流程不记录、不校验目标窗口。旧的 `WindowManager` 路径（[`SnippetService::paste`]、
-//! [`SnippetService::template_format_copy`]）保持不变，供迁移期 Tauri 版使用。
+//! 不记录、不校验目标窗口。
 
 use std::time::Duration;
 

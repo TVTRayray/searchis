@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Searchis
+Comment=Local text snippets and file templates
+# 安装为 $XDG_CONFIG_HOME/autostart/io.searchis.desktop（与应用设置页写入的文件同名）。
+# Exec 为占位路径；packaging/install.sh --autostart 会改写为 <prefix>/bin/searchis。
+Exec=/usr/local/bin/searchis --background
+Icon=io.searchis
+Terminal=false
+X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input
+Hidden=false
+X-GNOME-Autostart-enabled=true

@@ -3,7 +3,7 @@
 
 use searchis_platform::AppCommand as PlatformCommand;
 
-/// 设置视图分节（与 Tauri 版 `SettingsView` 的分节 id 一致；内容由 settings-onboarding 实现）。
+/// 设置视图分节（与 迁移前版本 `SettingsView` 的分节 id 一致；内容由 settings-onboarding 实现）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsSection {
     Shortcuts,

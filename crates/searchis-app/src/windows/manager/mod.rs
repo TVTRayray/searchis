@@ -84,7 +84,7 @@ impl ManagerRoute {
     }
 }
 
-/// 窗口内提示条（Tauri 版 toast 的位置：中栏顶部）。文案来自固定字符串或 core 的固定错误信息。
+/// 窗口内提示条（迁移前版本 toast 的位置：中栏顶部）。文案来自固定字符串或 core 的固定错误信息。
 #[derive(Debug, Clone)]
 struct Notice {
     error: bool,
@@ -480,7 +480,7 @@ impl ManagerWindow {
         );
     }
 
-    /// 选中项不在可见行里时选第一行（Tauri 版行为）；新建表单打开或表单有未保存修改时不改选择。
+    /// 选中项不在可见行里时选第一行（迁移前版本行为）；新建表单打开或表单有未保存修改时不改选择。
     fn ensure_selection(&mut self, cx: &mut Context<Self>) {
         if self.route == ManagerRoute::NewSnippet || self.detail_dirty() {
             return;

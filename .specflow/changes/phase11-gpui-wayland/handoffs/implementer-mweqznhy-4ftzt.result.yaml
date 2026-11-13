@@ -1,0 +1,112 @@
+task_id: implementer-mweqznhy-4ftzt
+lease_id: lease-mweqznhy-npp61
+outcome: completed
+summary: >-
+  G7 tauri-retirement 实现完成。已删除 src/、src-tauri/、e2e/、public/、scripts/、spike/、package.json、
+  package-lock.json、index.html、vite.config.ts、tsconfig.json、wdio.conf.ts、.specflow/bin/e2e-isolated.sh；
+  core 只保留新端口（删除 WindowManager/WindowHandle、旧 SnippetService::paste 与旧 template_format_copy、
+  TemplateFormatCopyOutcome、e2e-webdriver 特性；其测试迁到 *_with_injector 路径）；DBUS_APPMENU_REGISTRATION_FAILED
+  在 crates 中本就无引用。新增 packaging/（io.searchis.desktop、io.searchis.autostart.desktop、io.searchis.svg、
+  install.sh、release.sh）、README.md、嵌套 KWin 场景 packaging（run.sh --only packaging）。Cargo.toml 去掉
+  exclude；.gitignore 去掉 Node/Tauri 条目并加 /dist/。源码注释中的 "Tauri 版" 统一改写为 "迁移前版本"，
+  测试名 tauri_* 改为 legacy_*。tasks.md 8.1–8.4 已勾选；8.5 实机留给人工。
+evidence:
+  changed_files:
+    - "src/ (deleted)"
+    - "src-tauri/ (deleted)"
+    - "e2e/ (deleted)"
+    - "public/favicon.svg (deleted)"
+    - "scripts/run-e2e.mjs (deleted)"
+    - "spike/gpui-wayland/ (deleted)"
+    - "package.json (deleted)"
+    - "package-lock.json (deleted)"
+    - "index.html (deleted)"
+    - "vite.config.ts (deleted)"
+    - "tsconfig.json (deleted)"
+    - "wdio.conf.ts (deleted)"
+    - ".specflow/bin/e2e-isolated.sh (deleted)"
+    - "tools/acceptance/reference-shots.sh (deleted)"
+    - "tools/acceptance/scenarios/reference-shots.sh (deleted)"
+    - "tools/acceptance/scenarios/reference-shots.steps.sh (deleted)"
+    - "README.md (added)"
+    - "packaging/io.searchis.desktop (added)"
+    - "packaging/io.searchis.autostart.desktop (added)"
+    - "packaging/io.searchis.svg (added)"
+    - "packaging/install.sh (added)"
+    - "packaging/release.sh (added)"
+    - "tools/acceptance/scenarios/packaging.sh (added)"
+    - "Cargo.toml (modified)"
+    - ".gitignore (modified)"
+    - ".specflow/changes/phase11-gpui-wayland/tasks.md (modified)"
+    - "crates/searchis-core/Cargo.toml (modified)"
+    - "crates/searchis-core/src/model.rs (modified)"
+    - "crates/searchis-core/src/ports.rs (modified)"
+    - "crates/searchis-core/src/service.rs (modified)"
+    - "crates/searchis-core/src/service/paste_flow.rs (modified)"
+    - "crates/searchis-core/src/service/template_actions.rs (modified)"
+    - "crates/searchis-core/src/templates/export.rs (modified)"
+    - "crates/searchis-core/src/paths.rs (modified)"
+    - "crates/searchis-core/tests/compat.rs (modified)"
+    - "crates/searchis-platform/src/autostart.rs (modified, comments/test names)"
+    - "crates/searchis-platform/src/events.rs (modified, comments)"
+    - "crates/searchis-platform/src/files.rs (modified, comments)"
+    - "crates/searchis-platform/src/ipc.rs (modified, comments)"
+    - "crates/searchis-platform/src/kglobalaccel.rs (modified, comments)"
+    - "crates/searchis-app/src/ (modified, comments/test names only)"
+    - "tools/acceptance/run.sh (modified)"
+    - "tools/acceptance/README.md (modified)"
+    - "tools/acceptance/scenarios/quick-search.sh (modified, comment)"
+  test_results:
+    - "cargo build --workspace --all-targets: 通过（仅既有 umya 弃用告警）"
+    - "cargo test --workspace: 380 passed, 0 failed（含 core 单元 213 passed/1 ignored、compat、platform、app 98）"
+    - "cd src-tauri && cargo test: 不再适用（src-tauri 已删除，按合同）"
+    - "tools/acceptance/run.sh --only packaging: 16 passed, 0 failed（安装到临时前缀：Exec=安装路径、X-KDE-Wayland-Interfaces、图标、autostart、安装路径下 fake_input 可用、已安装 release searchis 启动并 --quit 退出）"
+    - "tools/acceptance/run.sh（全部默认场景，嵌套 KWin）: 450 passed, 1 failed, 2 notes；唯一 FAIL 是 host/ime-data-untouched（见 unresolved_issues）"
+    - "packaging/release.sh --no-build --out <scratch>: 生成 searchis、SHA256SUMS、DEPENDENCIES.txt、RUN.txt、desktop/autostart/svg/install.sh；sha256sum -c 全部 OK"
+    - "干净副本（git ls-files -co 复制，无 package.json）cargo build --release: 通过（5m38s，exit 0，无 package.json）"
+    - "检索 grep -rniE 'npm run|tauri|e2e-isolated' --exclude-dir={target,.git,history,.codegraph,.spec-workflow,docs,.agent,.specflow} --exclude=Cargo.lock .（排除 .pi-subagents 历史产物）: 仅剩 CLAUDE.md/AGENTS.md 第 3–4 行（Orchestrator 更新）与 artifacts/phase11/reference/README.md（历史基准说明）；Cargo.lock 的 tauri-winrt-notification 是第三方传递依赖，与本项目 Tauri 无关"
+  doc_updates_for_orchestrator:
+    note: 按合同，以下文件由 Orchestrator 在本 slice QA 通过后更新（Implementer 只给差异）。
+    config_yaml:
+      file: .specflow/config.yaml
+      diff: |
+        -    - cd src-tauri && cargo test  # regression guard until the tauri-retirement slice deletes src-tauri/
+        （test_commands 只保留 cargo test -p <crate> <filter>、cargo test --workspace、tools/acceptance/run.sh；
+         第 32 行注释 "replaces src/ + src-tauri/" 可改为过去式）
+    claude_md_and_agents_md:
+      files: CLAUDE.md, AGENTS.md（内容相同）
+      diff: |
+        -- Target: ... Code lives in the root Cargo workspace `crates/` (...). During change `phase11-gpui-wayland`, `src/` (React) and `src-tauri/` are reference-only.
+        +- Target: ... Code lives in the root Cargo workspace `crates/` (...).
+        -- For Rust logic, ... then `cargo test --workspace`. While `src-tauri/` exists it must keep passing `cd src-tauri && cargo test`.
+        +- For Rust logic, ... then `cargo test --workspace`.
+    agent_md:
+      file: .agent/AGENT.md
+      diff: |
+        §1 删除“迁移期参考实现：React 版 src/ 与 Tauri 壳 src-tauri/ …”整条；
+        §3.1 "迁移期 `src/`、`src-tauri/` 仅作参考（见 §1）。" 删除；"取代 Tauri 2" 可保留作历史说明；
+        §7.2 删除 "迁移期 `src-tauri/` 必须保持 `cd src-tauri && cargo test` 通过，直到删除它的 slice 完成。"；
+        §6 "迁移期仓库根目录 `src/` 提供布局和交互参考" 改为以 PRD 与 docs/prds、artifacts/phase11/reference 截图为准；
+        §1 "UI 交互基线：仓库根目录 src/" 页首同理。
+    orchestrator_md:
+      file: .specflow/ORCHESTRATOR.md
+      diff: 第 17 行去掉 `src/`、`src-tauri/`、`e2e/`、`package*.json`；第 38 行整条删除。
+unresolved_issues:
+  - >-
+    host/ime-data-untouched FAIL（全量 run.sh）：宿主真实会话的 fcitx5/Rime 用户词库在运行期间被宿主自己的
+    fcitx5 更新（rime_ice.userdb/*.ldb、profile 等）。run.sh 注释已说明这是宿主 fcitx5 的正常写入，并非嵌套会话所致；
+    非本 slice 改动引入。--only packaging 单场景该项为 PASS。
+  - >-
+    合同偏差（需 Reviewer 确认）：合同对 tools/** 仅允许“移除对 spike 的引用”（tools 中并无 spike 引用），但
+    (a) 新增 tools/acceptance/scenarios/packaging.sh 并接入 run.sh/README，以满足合同测试点“嵌套 KWin 中按
+    packaging/ 安装到临时前缀后能力检测 fake_input 可用”；(b) 删除 tools/acceptance/reference-shots*.sh
+    ——它们只服务于采集 Tauri 版基准截图（依赖被删除的 src-tauri 二进制与 Xvfb/kwin_x11），已无法运行，
+    且含 "tauri" 字样。基准截图 artifacts/phase11/reference/ 保留。
+  - >-
+    packaging 场景中 fake_input 能力由验收探针（searchis-accept-probe）以“安装路径布局”测量（应用本身无能力检测
+    命令行）；已安装的真实 release searchis 另验证了启动与 --quit。KWin 6.8.1 本就不按 .desktop 限制 fake_input
+    （既有结论），因此该检查不能证明“未授权即不可用”；该降级路径由 paster 单元测试覆盖。
+  - >-
+    "干净克隆"以 git ls-files -co 复制到临时目录近似（工作区改动尚未提交，无法 git clone）；该副本无 package.json。
+    该副本 cargo build --release 已通过；干净副本中未再跑 cargo test --workspace / run.sh（在工作区内已通过）。
+  - 8.5 实机（真实会话安装并验证 Alt+O、托盘、自动粘贴）为 pending_human，未自动化。

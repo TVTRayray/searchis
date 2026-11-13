@@ -20,24 +20,6 @@ pub trait FormatClipboard: Send + Sync {
     fn set_formats(&self, formats: Vec<(String, Vec<u8>)>) -> Result<(), AppError>;
 }
 
-/// 不透明的窗口句柄（迁移期仅 X11 适配使用）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct WindowHandle(pub u64);
-
-/// 窗口焦点与键盘注入（迁移期保留，供 Tauri/X11 适配）。
-///
-/// 失败应返回 `X11_AUTOMATION_UNAVAILABLE` 等 PRD 定义的错误码。
-pub trait WindowManager: Send + Sync {
-    /// 获取当前输入焦点窗口。
-    fn get_active_window(&self) -> Result<Option<WindowHandle>, AppError>;
-    /// 激活（raise + focus）指定窗口。
-    fn activate_window(&self, handle: WindowHandle) -> Result<(), AppError>;
-    /// 向指定窗口发送一次固定的 Ctrl+V 键盘事件序列。
-    fn inject_ctrl_v(&self, handle: WindowHandle) -> Result<(), AppError>;
-    /// 检测键盘注入能力是否可用。
-    fn injection_available(&self) -> bool;
-}
-
 /// 用系统默认或指定应用打开文件。所有外部程序必须以参数数组启动，不经 shell。
 ///
 /// 失败应返回错误码 `TEMPLATE_OPEN_FAILED`。

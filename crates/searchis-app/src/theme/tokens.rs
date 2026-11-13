@@ -80,7 +80,7 @@ pub struct ThemeTokens {
     pub icon_bg: TokenColor,
     pub focus_ring: TokenColor,
     pub highlight: TokenColor,
-    /// 窗口 / 浮层阴影颜色（浅色文档只给出 RGB，透明度取 Tauri 版 `--shadow-window` 的 0.18）。
+    /// 窗口 / 浮层阴影颜色（浅色文档只给出 RGB，透明度取 迁移前版本 `--shadow-window` 的 0.18）。
     pub shadow: TokenColor,
     pub success: TokenColor,
     pub warning: TokenColor,

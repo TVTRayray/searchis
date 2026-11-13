@@ -1,6 +1,6 @@
 //! 管理窗口的数据模型与纯逻辑（无 gpui）：列表行、左栏视图筛选、类型筛选、管理检索、排序、
 //! 分组树展开与计数。规则来自 PRD FR-MGT-01～03 与 System Spec `groups-language`；
-//! Tauri 版 `ManagerWindow.tsx` / `GroupTree.tsx` 是交互参考。
+//! 迁移前版本 `ManagerWindow.tsx` / `GroupTree.tsx` 是交互参考。
 //!
 //! 隐私：[`Row`] 不保存可渲染的正文。文本片段正文只以小写副本留在私有的检索字段里（PRD FR-MGT-02：
 //! 敏感片段可被正文命中），从不进入渲染、探针或日志。
@@ -17,7 +17,7 @@ pub enum Filter {
     All,
     Pinned,
     Recent,
-    /// 分组（只含直接成员，与 Tauri 版一致）。
+    /// 分组（只含直接成员，与 迁移前版本一致）。
     Group(String),
     Ungrouped,
     Tag(String),
@@ -315,7 +315,7 @@ pub struct TreeRow {
 }
 
 /// 把分组展平成可见的树行：保持 core 给出的同级顺序，折叠的分组隐藏子孙；
-/// 找不到父级的分组按根处理（与 Tauri 版 `buildTree` 一致）。
+/// 找不到父级的分组按根处理（与 迁移前版本 `buildTree` 一致）。
 pub fn flatten_groups(groups: &[Group], collapsed: &HashSet<String>) -> Vec<TreeRow> {
     let ids: HashSet<&str> = groups.iter().map(|g| g.id.as_str()).collect();
     let mut children: BTreeMap<Option<&str>, Vec<usize>> = BTreeMap::new();

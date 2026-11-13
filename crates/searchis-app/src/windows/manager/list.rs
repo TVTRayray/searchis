@@ -92,7 +92,7 @@ impl ManagerWindow {
                 .prefix(style::icon(IconName::Search, 16., cx).text_color(t.fg_secondary.hsla())),
             cx,
         );
-        // “+”菜单：新建文本片段 / 空白 md / 空白 xlsx / 导入文件（Tauri 版 `PlusMenu`）。
+        // “+”菜单：新建文本片段 / 空白 md / 空白 xlsx / 导入文件（迁移前版本 `PlusMenu`）。
         let view = cx.entity().downgrade();
         let add = style::icon_button("manager-add", IconName::Plus, "新建或导入", cx).dropdown_menu(
             move |menu, _, _| {

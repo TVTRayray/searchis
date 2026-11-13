@@ -1,6 +1,6 @@
 //! `FileOpener` 生产实现：xdg-open、xdg-mime 与 `.desktop` 应用启动（SPEC-22）。
 //!
-//! 由 Tauri 版 `src-tauri/src/platform/files.rs` 迁移；`.desktop` 解析与 Exec 展开在
+//! 由迁移前版本的平台文件模块迁移；`.desktop` 解析与 Exec 展开在
 //! core 的 `desktop` 模块。所有外部程序都以参数数组启动，不经 shell（宪法 §4）。
 //! 错误信息不包含文件名或路径。
 

@@ -7,7 +7,7 @@
 //! - 只允许当前用户：socket 与锁文件权限 `0600`，服务端用 `SO_PEERCRED` 校验对端 uid。
 //! - socket 文件残留（进程崩溃）：拿到锁后发现旧文件即删除并重建。
 //!
-//! socket 路径与 Tauri 版一致，命令名兼容 Tauri 版别名。
+//! socket 路径与 迁移前版本一致，命令名兼容 迁移前版本别名。
 
 use std::{
     fs::{self, File, OpenOptions},

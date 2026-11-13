@@ -75,7 +75,7 @@ fn thin_stroke(svg: Cow<'static, [u8]>) -> Cow<'static, [u8]> {
     Cow::Owned(out)
 }
 
-/// 随包字体（OFL，拉丁子集，由 Tauri 版 `src/assets/fonts/*.woff2` 解压为 TTF）。
+/// 随包字体（OFL，拉丁子集，由 迁移前版本 `src/assets/fonts/*.woff2` 解压为 TTF）。
 const FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/playfair-display-latin-500-normal.ttf"),
     include_bytes!("../assets/fonts/playfair-display-latin-500-italic.ttf"),

@@ -845,7 +845,7 @@ impl ManagerWindow {
 
     // ------------------------------------------------------------------ 复制与文件模板动作
 
-    /// 文本片段“仅复制”（Tauri 版“快速粘贴”在管理窗口里同样只复制）。
+    /// 文本片段“仅复制”（迁移前版本“快速粘贴”在管理窗口里同样只复制）。
     pub(super) fn copy_text(&mut self, cx: &mut Context<Self>) {
         let Some(service) = self.service(cx) else {
             return;
@@ -914,7 +914,7 @@ impl ManagerWindow {
                 TemplateAction::Export => service.template_export(TemplateExportInput { id, operation_id }).map(|o| {
                     if o.path.is_empty() { "已导出。".to_string() } else { format!("已导出到 {}", o.path) }
                 }),
-                // 管理窗口里只写剪贴板，不自动粘贴到其他窗口（Tauri 版 `formatCopy(id, op, false)`）。
+                // 管理窗口里只写剪贴板，不自动粘贴到其他窗口（迁移前版本 `formatCopy(id, op, false)`）。
                 TemplateAction::FormatCopy => service
                     .template_format_copy_with_injector(
                         TemplateFormatCopyInput { id, operation_id, auto_paste: false },
@@ -945,7 +945,7 @@ impl ManagerWindow {
                     });
                 }
                 if missing {
-                    // 文件已被外部删除或改动：重新扫描（Tauri 版 `handleTemplateFileMissing`）。
+                    // 文件已被外部删除或改动：重新扫描（迁移前版本 `handleTemplateFileMissing`）。
                     this.rescan(cx);
                 } else if name != "open" {
                     this.reload(cx);

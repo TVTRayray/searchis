@@ -1,6 +1,6 @@
 //! 代码编辑器的语法高亮主题（契约 35 / `groups-language` Delta：高亮色只取语法高亮 token）。
 //!
-//! 与 Tauri 版 `CodeEditor.tsx` 的 `highlightStyle` 同一映射：关键字、类型名、标题 → keyword；
+//! 与 迁移前版本 `CodeEditor.tsx` 的 `highlightStyle` 同一映射：关键字、类型名、标题 → keyword；
 //! 字符串、正则 → string；注释 → comment（token 文档规定斜体）；数字、布尔、常量、属性名、标签 → number。
 //! 其余 tree-sitter 捕获名不着色，按正文前景色显示。
 

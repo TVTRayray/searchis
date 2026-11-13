@@ -81,7 +81,7 @@ closed_count() { count app.log 'quick-search-closed '; }
 # ---------------------------------------------------------------- first character + Esc returns focus
 # Keys reach the overlay once KWin hands it keyboard focus (wl_keyboard.enter, probe
 # quick-search-focused); earlier keys still go to the previous window. Typing starts the moment
-# focus arrives, and the window must not reset what was typed (Tauri regression, fix guide).
+# focus arrives, and the window must not reset what was typed (regression of the previous implementation, fix guide).
 start_target target-first.out
 sleep 3
 send --toggle

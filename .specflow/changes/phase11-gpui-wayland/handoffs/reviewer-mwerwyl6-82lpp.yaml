@@ -1,0 +1,34 @@
+task_id: reviewer-mwerwyl6-82lpp
+change_id: phase11-gpui-wayland
+role: reviewer
+target_spec: tauri-retirement
+adapter: hc
+lease_id: lease-mwerwyl6-h1wha
+inputs:
+  - proposal.md
+  - tasks.md
+  - specs/tauri-retirement.md
+  - design.md
+  - ux-design.md
+allowed_paths:
+  - .specflow/changes/phase11-gpui-wayland/**
+expected_outputs:
+  - qa_report
+  - result
+test_commands:
+  - cargo test -p <crate> <scoped test filter>
+  - cargo test --workspace
+  - cd src-tauri && cargo test
+  - tools/acceptance/run.sh
+next_on_success: ready
+subagents: forbidden
+runtime:
+  provider: hc
+  address: t72
+  name: rev-tauri-retirement-82lpp
+  state: working
+  report_to: t6t
+  command:
+    - claude
+    - --model
+    - claude-sonnet-5-5

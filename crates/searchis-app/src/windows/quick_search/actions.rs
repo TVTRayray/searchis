@@ -188,10 +188,10 @@ fn copied(outcome: searchis_core::service::InjectedPasteOutcome) -> Copied {
     }
 }
 
-/// 自动粘贴被设置关闭时的提示（与 Tauri 版 `AUTO_PASTE_OFF` 一致）。
+/// 自动粘贴被设置关闭时的提示（与 迁移前版本 `AUTO_PASTE_OFF` 一致）。
 pub const AUTO_PASTE_OFF: &str = "自动粘贴已在设置中关闭";
 
-/// 复制完成后窗口内要显示的提示；为空时立即关闭窗口（Tauri 版 `closeWithNotices`）。
+/// 复制完成后窗口内要显示的提示；为空时立即关闭窗口（迁移前版本 `closeWithNotices`）。
 pub fn copy_notices(copied: &Copied) -> Vec<String> {
     let mut notices = copied.notes.clone();
     if copied.auto_paste_disabled {
@@ -206,7 +206,7 @@ pub fn copy_notices(copied: &Copied) -> Vec<String> {
     notices
 }
 
-/// 导出成功提示（与 Tauri 版一致）。
+/// 导出成功提示（与 迁移前版本一致）。
 pub fn export_notice(path: &str) -> String {
     if path.is_empty() { "已导出".into() } else { format!("已导出到 {path}") }
 }

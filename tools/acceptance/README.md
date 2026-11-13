@@ -3,7 +3,7 @@
 ```bash
 tools/acceptance/run.sh            # main + kglobalaccel 会话（约 15 秒）
 tools/acceptance/run.sh --ime      # 另加 fcitx5/Rime 预热场景（约 25 秒）
-tools/acceptance/run.sh --only main|ime|kglobalaccel|app|quick|manager|editing|settings|settingskga|onboarding|mperf|mshots|eshots|sshots|perf|shots [--no-build] [--keep-tmp]
+tools/acceptance/run.sh --only main|ime|kglobalaccel|app|quick|manager|editing|settings|settingskga|onboarding|packaging|mperf|mshots|eshots|sshots|perf|shots [--no-build] [--keep-tmp]
 ```
 
 每个会话都运行在私有 D-Bus（`dbus-run-session`）与无头 `kwin_wayland --virtual` 中，
@@ -25,6 +25,7 @@ tools/acceptance/run.sh --only main|ime|kglobalaccel|app|quick|manager|editing|s
 | settings | `--no-global-shortcuts`（上限 300 s） | G6 设置视图（真实 `searchis` release，FileChooser / `xdg-open` 替身）：托盘命令（`--about` / `--settings`）定位分节、Esc 返回、快捷键速查对话框（7 组）、全局快捷键更换与非法值保留原值、开机启动（私有 `XDG_CONFIG_HOME/autostart` 的真实条目与回填）、自动粘贴、三个主题展示名与即时生效、导出目录（门户目录选择、非目录被拒、恢复默认、键入路径）、模板目录经 `xdg-open` 打开、最大结果数（下一次检索窗口按 50 条、重启后仍为 50）、回收站自动清理；备份：敏感确认与取消、保存对话框（门户 SaveFile 替身）、导出进度期间界面持续渲染（4×19 MB 模板）、zip 结构、重置确认与取消、无效备份被拒、Key 冲突选择（取消丢弃暂存 / 覆盖后一个事务提交）、AC-36 往返（逐条指纹与模板字节一致）、探针与日志无正文 / Key / 文件名 |
 | settingskga | 保留全局快捷键（上限 180 s） | G6 设置视图对真实 KGlobalAccel：更换为 Ctrl+Alt+K 后按键送达、与另一组件冲突得 `SHORTCUT_CONFLICT` 且旧快捷键仍生效、KGlobalAccel 记录只写私有 `XDG_CONFIG_HOME` |
 | onboarding | `--no-global-shortcuts`（上限 240 s） | G6 首次向导（真实 `searchis` release，全新私有数据目录）：未完成时默认入口显示向导、6 步、每步写 `step:N`、非法快捷键保留原值、环境检查的实测值与同会话独立测量一致（发行版 / 会话 / 托盘 / KGlobalAccel / fake_input）、创建首条片段、检索演练（错误与正确 Key）、SIGKILL 后回到上次步骤、完成与跳过才写完成时间、重启后不再出现 |
+| packaging | `--no-global-shortcuts` | G7 发布打包：`packaging/install.sh` 安装到临时前缀（私有 XDG 目录），`.desktop` 的 Exec 为安装路径且声明 `X-KDE-Wayland-Interfaces=org_kde_kwin_fake_input`、图标与自启动条目；从安装路径启动的可执行文件 fake_input 检测为可用；已安装的 release `searchis` 启动后完成平台启动并经 `--quit` 退出 |
 | sshots | `--no-global-shortcuts`（仅 `--only sshots`，上限 240 s） | G6 浅/深截图：向导六步、设置各分节、快捷键速查对话框，`SHOTS_DIR` 指定输出目录 |
 | eshots | `--no-global-shortcuts`（仅 `--only eshots`） | 右栏浅/深截图（bash 片段表单、敏感遮挡、文件模板详情、新建分组对话框），`SHOTS_DIR` 指定输出目录 |
 | mperf | `--no-global-shortcuts`（仅 `--only mperf`，上限 300 s） | NFR-PERF-02 管理列表：10,000 条（约 2 KB 正文）+ 100 个分组，逐键筛选 p50/p95/p99、虚拟列表只渲染可见行、200 次选择移动、常驻内存 |

@@ -1,9 +1,9 @@
-//! 数据、配置、日志目录解析。与迁移前 Tauri 版（`dirs` + bundle identifier）逐字节一致，
+//! 数据、配置、日志目录解析。与迁移前版本（`dirs` + bundle identifier）逐字节一致，
 //! 保证数据库、密钥文件、`templates/`、设置与日志无需迁移。
 
 use std::path::PathBuf;
 
-/// 应用标识；与 `src-tauri/tauri.conf.json` 的 `identifier` 相同。
+/// 应用标识；与迁移前版本的 bundle identifier 相同。
 pub const APP_IDENTIFIER: &str = "io.searchis.desktop";
 
 fn xdg_dir(var: &str, home_relative: &str) -> Option<PathBuf> {

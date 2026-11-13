@@ -84,10 +84,6 @@ pub fn resolve_export_dir(configured: Option<&str>) -> Result<PathBuf, AppError>
         }
         return Ok(path);
     }
-    #[cfg(feature = "e2e-webdriver")]
-    if let Some(dir) = std::env::var_os("SEARCHIS_E2E_EXPORT_DIR") {
-        return Ok(PathBuf::from(dir));
-    }
     let home = std::env::var_os("HOME").map(PathBuf::from);
     let config_home = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)

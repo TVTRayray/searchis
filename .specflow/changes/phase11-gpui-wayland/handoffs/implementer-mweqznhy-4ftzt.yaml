@@ -1,0 +1,53 @@
+task_id: implementer-mweqznhy-4ftzt
+change_id: phase11-gpui-wayland
+role: implementer
+target_spec: tauri-retirement
+adapter: hc
+lease_id: lease-mweqznhy-npp61
+inputs:
+  - proposal.md
+  - tasks.md
+  - specs/tauri-retirement.md
+  - design.md
+  - ux-design.md
+allowed_paths:
+  - src/**
+  - src-tauri/**
+  - e2e/**
+  - public/**
+  - scripts/**
+  - packaging/**
+  - spike/**
+  - package.json
+  - package-lock.json
+  - index.html
+  - vite.config.ts
+  - tsconfig.json
+  - wdio.conf.ts
+  - README.md
+  - .gitignore
+  - .specflow/bin/**
+  - Cargo.toml
+  - Cargo.lock
+  - crates/**
+  - tools/**
+  - .specflow/changes/phase11-gpui-wayland/**
+expected_outputs:
+  - result
+test_commands:
+  - cargo test -p <crate> <scoped test filter>
+  - cargo test --workspace
+  - cd src-tauri && cargo test
+  - tools/acceptance/run.sh
+next_on_success: reviewing
+subagents: forbidden
+runtime:
+  provider: hc
+  address: t71
+  name: impl-tauri-retirement-4ftzt
+  state: working
+  report_to: t6t
+  command:
+    - claude
+    - --model
+    - claude-sonnet-5-5

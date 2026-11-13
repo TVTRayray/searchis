@@ -1,5 +1,5 @@
 //! 结果行 Q-A 的显示规则（System Spec `groups-language`“快搜结果行 Q-A”、`formatted-copy-export`
-//! “快搜结果行显示文件模板”）：图标、徽标、分组标题、匹配高亮与底栏状态。与 Tauri 版
+//! “快搜结果行显示文件模板”）：图标、徽标、分组标题、匹配高亮与底栏状态。与 迁移前版本
 //! `QuickSearchWindow.tsx` / `FileTypeIcon.tsx` 的规则一一对应；渲染只用纯文本元素。
 
 use std::ops::Range;
@@ -154,7 +154,7 @@ mod tests {
     }
 
     #[test]
-    fn headings_status_and_empty_state_match_tauri_copy() {
+    fn headings_status_and_empty_state_match_legacy_copy() {
         assert_eq!(
             group_headings(1, 5),
             (Some("固定片段 · 1".into()), Some("全部结果 · 5".into()))

@@ -85,7 +85,7 @@ pub fn resolve(preference: ThemePreference, appearance: WindowAppearance) -> Pal
     }
 }
 
-/// 管理窗口左栏底部“切换主题”：按当前实际配色在浅/深之间切换（与 Tauri 版 `toggleTheme` 一致）。
+/// 管理窗口左栏底部“切换主题”：按当前实际配色在浅/深之间切换（与 迁移前版本 `toggleTheme` 一致）。
 pub fn toggled(current: Palette) -> ThemePreference {
     if current.is_dark() {
         ThemePreference::Light

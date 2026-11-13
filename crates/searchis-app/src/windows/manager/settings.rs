@@ -39,7 +39,7 @@ use crate::probe;
 use crate::style::{self, ButtonTier};
 use crate::theme::{ThemePreference, active_tokens, font, radius};
 
-/// 分节顺序、图标与说明（与 Tauri 版 `SECTIONS` 一致）。
+/// 分节顺序、图标与说明（与 迁移前版本 `SECTIONS` 一致）。
 const SECTIONS: [(SettingsSection, IconName, &str); 7] = [
     (SettingsSection::Shortcuts, IconName::Keyboard, "用一个组合键从桌面任意位置呼出快速检索。"),
     (SettingsSection::Paste, IconName::Zap, "决定选中片段后是否尝试向原窗口发送 Ctrl+V。"),
@@ -559,7 +559,7 @@ impl ManagerWindow {
         cx.notify();
     }
 
-    /// 导入 / 重置之后：重新载入片段库并重新扫描模板目录（Tauri 版 `onDataChanged`）。
+    /// 导入 / 重置之后：重新载入片段库并重新扫描模板目录（迁移前版本 `onDataChanged`）。
     pub(super) fn data_changed(&mut self, cx: &mut Context<Self>) {
         // 详情表单可能指向已被替换的条目：清空后由选中项重新载入。
         if self.route != ManagerRoute::NewSnippet {

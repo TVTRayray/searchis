@@ -7,8 +7,6 @@ members = [
     # 嵌套 KWin 验收的测试驱动（只用于 tools/acceptance/run.sh，不进入发布二进制）。
     "tools/acceptance",
 ]
-# src-tauri 保留独立 Cargo.lock，避免 Tauri 依赖污染 workspace 锁文件；以路径依赖引用 core。
-exclude = ["src-tauri", "spike"]
 
 [workspace.package]
 edition = "2021"

@@ -1,6 +1,6 @@
 //! 右栏表单的纯逻辑（无 gpui）：字段快照、未保存判定、保存输入、错误归属、分组/语言选项、
 //! 标题与文件名联动、导入结果文案。规则来自 PRD FR-SNP / FR-MGT / E-09 / E-12、System Spec
-//! `file-templates` 与 `groups-language`；交互参考 Tauri 版 `ManagerWindow.tsx`、`FileTemplateDetail.tsx`、
+//! `file-templates` 与 `groups-language`；交互参考 迁移前版本 `ManagerWindow.tsx`、`FileTemplateDetail.tsx`、
 //! `GroupDialog.tsx`、`NewTemplateDialog.tsx` 与 `App.tsx` 的保存处理。
 //!
 //! 隐私：这里的值可能含正文，但只用于保存与比较；[`TextValues`] 的 Debug 不输出正文，文案函数
@@ -12,7 +12,7 @@ use searchis_core::model::{
 };
 use searchis_core::templates::names::{file_name, sanitize_stem};
 
-/// 语言选择（值, 显示名）。顺序与 Tauri 版 `LANGUAGE_OPTIONS` 一致。
+/// 语言选择（值, 显示名）。顺序与 迁移前版本 `LANGUAGE_OPTIONS` 一致。
 pub const LANGUAGE_OPTIONS: [(&str, &str); 7] = [
     ("plain", "纯文本"),
     ("bash", "Bash"),
@@ -23,7 +23,7 @@ pub const LANGUAGE_OPTIONS: [(&str, &str); 7] = [
     ("ini", "INI"),
 ];
 
-/// 别名 / 标签输入：英文逗号分隔，去掉空项（与 Tauri 版 `splitList` 一致；去重与长度由 core 校验）。
+/// 别名 / 标签输入：英文逗号分隔，去掉空项（与 迁移前版本 `splitList` 一致；去重与长度由 core 校验）。
 pub fn split_list(value: &str) -> Vec<String> {
     value.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect()
 }
@@ -93,7 +93,7 @@ impl std::fmt::Debug for TextValues {
 }
 
 impl TextValues {
-    /// 新建表单的初值：在分组视图里新建默认放进该分组（Tauri 版 `handleStartCreateNew`）。
+    /// 新建表单的初值：在分组视图里新建默认放进该分组（迁移前版本 `handleStartCreateNew`）。
     pub fn blank(prefill_key: Option<&str>, group_id: Option<&str>) -> TextValues {
         TextValues {
             key: prefill_key.unwrap_or_default().to_owned(),
@@ -122,7 +122,7 @@ impl TextValues {
         }
     }
 
-    /// 标题留空时用 Key 作标题（Tauri 版 `handleSave`）。
+    /// 标题留空时用 Key 作标题（迁移前版本 `handleSave`）。
     fn title_or_key(&self) -> String {
         let title = self.title.trim();
         if title.is_empty() { self.key.trim().to_owned() } else { title.to_owned() }
@@ -208,7 +208,7 @@ pub fn template_file_name(title: &str, ext: &str) -> String {
     file_name(&sanitize_stem(title), ext)
 }
 
-/// 文件大小（Tauri 版 `formatBytes`）。
+/// 文件大小（迁移前版本 `formatBytes`）。
 pub fn format_bytes(size: Option<i64>) -> String {
     match size {
         None => "—".into(),
@@ -268,7 +268,7 @@ fn with_period(message: &str) -> String {
     if trimmed.ends_with(['。', '！', '？', '.']) { trimmed.to_owned() } else { format!("{trimmed}。") }
 }
 
-/// 分组下拉选项：未分组 + 按树序缩进的分组（Tauri 版 `groupOptions`）。
+/// 分组下拉选项：未分组 + 按树序缩进的分组（迁移前版本 `groupOptions`）。
 pub fn group_options(groups: &[Group]) -> Vec<(String, String)> {
     let mut options = vec![(String::new(), "未分组".to_string())];
     walk(groups, None, &mut |group| {
@@ -278,7 +278,7 @@ pub fn group_options(groups: &[Group]) -> Vec<(String, String)> {
     options
 }
 
-/// 分组对话框的“上级分组”选项：排除自身与子孙，且移动后整棵子树不超过 3 层（Tauri 版 `GroupDialog`）。
+/// 分组对话框的“上级分组”选项：排除自身与子孙，且移动后整棵子树不超过 3 层（迁移前版本 `GroupDialog`）。
 pub fn parent_options(groups: &[Group], editing: Option<&Group>) -> Vec<(String, String)> {
     let mut descendants = std::collections::HashSet::new();
     let mut subtree_height = 1;
@@ -317,7 +317,7 @@ fn walk(groups: &[Group], parent: Option<&str>, visit: &mut dyn FnMut(&Group) ->
     }
 }
 
-/// 分组对话框错误（Tauri 版 `groupErrorText`）。
+/// 分组对话框错误（迁移前版本 `groupErrorText`）。
 pub fn group_error_text(error: &AppError) -> String {
     match error.code {
         "GROUP_NAME_INVALID" => "分组名需为 1–64 个字符，不含 /，不能以 . 开头。（GROUP_NAME_INVALID）".into(),
@@ -328,14 +328,14 @@ pub fn group_error_text(error: &AppError) -> String {
     }
 }
 
-/// 删除分组确认文案（契约 35“删除预览”；Tauri 版 `App.tsx`）。
+/// 删除分组确认文案（契约 35“删除预览”；迁移前版本 `App.tsx`）。
 pub fn group_delete_text(snippets: i64, children: i64) -> String {
     format!(
         "{snippets} 个条目和 {children} 个子分组会上移到上级分组，与上级重名的子分组会自动加 (2)。条目本身不会被删除。"
     )
 }
 
-/// 新建模板对话框：由标题推导 Key 建议（Tauri 版 `suggestKey`：保留字母数字与 `_` `.`，其余换成 `-`）。
+/// 新建模板对话框：由标题推导 Key 建议（迁移前版本 `suggestKey`：保留字母数字与 `_` `.`，其余换成 `-`）。
 pub fn suggest_key(title: &str) -> String {
     let mut key = String::new();
     for ch in title.chars() {
@@ -348,7 +348,7 @@ pub fn suggest_key(title: &str) -> String {
     key.trim_matches('-').chars().take(60).collect()
 }
 
-/// 导入结果提示（Tauri 版 `handleImportPaths`）：只含数量与错误码，不含文件名。
+/// 导入结果提示（迁移前版本 `handleImportPaths`）：只含数量与错误码，不含文件名。
 pub fn import_summary(outcome: &TemplateImportOutcome) -> (bool, String) {
     let mut codes: Vec<&str> = Vec::new();
     for rejected in &outcome.rejected {
@@ -583,7 +583,7 @@ mod tests {
     }
 
     #[test]
-    fn suggest_key_matches_tauri_rule() {
+    fn suggest_key_matches_legacy_rule() {
         assert_eq!(suggest_key("周报 Template!"), "周报-template");
         assert_eq!(suggest_key("--a.b_c--"), "a.b_c");
         assert_eq!(suggest_key(""), "");

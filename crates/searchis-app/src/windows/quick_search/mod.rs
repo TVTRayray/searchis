@@ -1,7 +1,7 @@
 //! 检索窗口（G4 / `quick-search`）：wlr-layer-shell 覆盖层（Overlay、独占键盘、无锚点居中），
 //! 每次唤起新建、关闭即销毁。输入 → 检索 → 选择 → 复制 / 带格式复制 / 自动粘贴 / 导出 / 打开 / 编辑。
 //!
-//! 交互以 Tauri 版 `src/components/QuickSearchWindow.tsx` 与 System Spec 为准：
+//! 交互以 迁移前版本 `src/components/QuickSearchWindow.tsx` 与 System Spec 为准：
 //! - 按键语义见 [`keys`]（FR-PCK-02 v0.4）；输入法组合态下一律交给输入法（E-16）。
 //! - 结果行 Q-A 见 [`row`]；敏感片段只显示标题、Key 与“敏感”徽标，结果中本来就不含正文（E-15）。
 //! - 复制类动作在后台线程执行（[`actions`]），自动粘贴时序由 core 编排。
@@ -40,7 +40,7 @@ use crate::probe;
 use crate::style::{self, ButtonTier};
 use crate::theme::{self, active_tokens, font, radius};
 
-/// 与 Tauri 版 `search` 窗口相同的外框尺寸（含阴影留白）。
+/// 与 迁移前版本 `search` 窗口相同的外框尺寸（含阴影留白）。
 const WINDOW_WIDTH: f32 = 830.0;
 const WINDOW_HEIGHT: f32 = 550.0;
 /// 阴影留白：内容表面四周透明区域。
@@ -48,7 +48,7 @@ const SHADOW_GUTTER: f32 = 24.0;
 pub const NAMESPACE: &str = "searchis-quick-search";
 /// 默认结果数（FR-SCH-03），设置读取失败时使用。
 const DEFAULT_LIMIT: i64 = 20;
-/// 有提示时先让用户看清再关闭（Tauri 版 `closeWithNotices` 的 1100 ms）。
+/// 有提示时先让用户看清再关闭（迁移前版本 `closeWithNotices` 的 1100 ms）。
 const NOTICE_CLOSE_DELAY: Duration = Duration::from_millis(1100);
 pub const PLACEHOLDER: &str = "搜索 Key、别名、标题、标签或正文…";
 
@@ -66,7 +66,7 @@ pub struct QuickSearchWindow {
     /// 最近一次动作或检索的错误（窗口保留）。
     error: Option<AppError>,
     notice: Option<String>,
-    /// 后台动作进行中：期间忽略新的条目动作（Tauri 版 `copyingRef`）。
+    /// 后台动作进行中：期间忽略新的条目动作（迁移前版本 `copyingRef`）。
     busy: bool,
     closing: bool,
     limit: i64,
@@ -161,7 +161,7 @@ impl QuickSearchWindow {
         self.search(cx);
     }
 
-    /// 在后台执行检索；只采用最新一次请求的结果（Tauri 版 `seqRef`）。
+    /// 在后台执行检索；只采用最新一次请求的结果（迁移前版本 `seqRef`）。
     fn search(&mut self, cx: &mut Context<Self>) {
         let Some(service) = self.service(cx) else {
             return;
@@ -683,7 +683,7 @@ impl QuickSearchWindow {
             .child(mark)
             .child(text_block)
             .child(badges)
-            // 单击：选中并执行 Enter 的动作（Tauri 版 `onSelect`）；右键：在管理窗口编辑。
+            // 单击：选中并执行 Enter 的动作（迁移前版本 `onSelect`）；右键：在管理窗口编辑。
             .on_click(move |_, window, cx| {
                 entity.update(cx, |this, cx| {
                     this.selected = Some(index);
@@ -925,7 +925,7 @@ impl Render for QuickSearchWindow {
             .children(self.render_banner(cx))
             .child(self.render_results(cx))
             .child(self.render_footer(cx))
-            // 颗粒层叠在最上层但不参与命中测试（与 Tauri 版 `::after` + `pointer-events: none` 一致）；
+            // 颗粒层叠在最上层但不参与命中测试（与 迁移前版本 `::after` + `pointer-events: none` 一致）；
             // 内缩 8px 使平铺纹理落在 26px 圆角之内。
             .child(style::grain_layer(window, cx, px(8.)));
         div()

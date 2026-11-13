@@ -391,7 +391,7 @@ impl SettingsView {
         }, cx);
     }
 
-    /// 导入 / 重置之后让片段库重新载入并重新扫描（Tauri 版 `onDataChanged`）。
+    /// 导入 / 重置之后让片段库重新载入并重新扫描（迁移前版本 `onDataChanged`）。
     fn data_changed(&mut self, cx: &mut Context<Self>) {
         let (settings, actual) = Self::read_settings(self.service.as_deref());
         self.settings = settings;

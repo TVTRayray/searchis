@@ -294,7 +294,7 @@ fn fact(label: &'static str, value: String, mono: bool, cx: &Context<ManagerWind
         .child(value_el)
 }
 
-/// 右栏页面容器（与 Tauri 版 `.manager-editor-inner` 同宽同边距）。
+/// 右栏页面容器（与 迁移前版本 `.manager-editor-inner` 同宽同边距）。
 pub(super) fn editor_page() -> gpui_kit::Div {
     div()
         .flex()

@@ -103,7 +103,7 @@ pub fn item_action(command: KeyCommand, kind: ItemKind) -> Option<ItemAction> {
     }
 }
 
-/// 底栏提示（随选中条目类型切换，与 Tauri 版 `TEXT_HINTS` / `FILE_HINTS` 一致）。
+/// 底栏提示（随选中条目类型切换，与 迁移前版本 `TEXT_HINTS` / `FILE_HINTS` 一致）。
 pub fn footer_hints(kind: ItemKind) -> &'static [(&'static str, &'static str)] {
     const TEXT: &[(&str, &str)] = &[
         ("复制", "↵"),

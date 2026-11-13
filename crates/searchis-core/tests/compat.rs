@@ -1,4 +1,4 @@
-//! G1 兼容性：数据路径解析与 Tauri 版一致；core 重新打开既有数据目录时内容一致且不触发 Schema 迁移。
+//! G1 兼容性：数据路径解析与 迁移前版本一致；core 重新打开既有数据目录时内容一致且不触发 Schema 迁移。
 
 use std::{
     fs,
@@ -41,8 +41,8 @@ fn with_env<R>(vars: &[(&str, Option<&str>)], f: impl FnOnce() -> R) -> R {
     result
 }
 
-/// Tauri 版的解析方式：`dirs` + bundle identifier（`app_log_dir` 用 `data_local_dir`）。
-fn tauri_paths() -> (PathBuf, PathBuf, PathBuf) {
+/// 迁移前版本的解析方式：`dirs` + bundle identifier（`app_log_dir` 用 `data_local_dir`）。
+fn legacy_paths() -> (PathBuf, PathBuf, PathBuf) {
     let id = "io.searchis.desktop";
     (
         dirs::data_dir().unwrap().join(id),
@@ -60,7 +60,7 @@ fn core_paths() -> (PathBuf, PathBuf, PathBuf) {
 }
 
 #[test]
-fn paths_match_tauri_resolution_with_xdg_overrides() {
+fn paths_match_legacy_resolution_with_xdg_overrides() {
     let _g = env_guard();
     with_env(
         &[
@@ -69,7 +69,7 @@ fn paths_match_tauri_resolution_with_xdg_overrides() {
             ("XDG_CONFIG_HOME", Some("/xdg/config")),
         ],
         || {
-            assert_eq!(core_paths(), tauri_paths());
+            assert_eq!(core_paths(), legacy_paths());
             assert_eq!(
                 core_paths().0,
                 PathBuf::from("/xdg/data/io.searchis.desktop")
@@ -79,7 +79,7 @@ fn paths_match_tauri_resolution_with_xdg_overrides() {
 }
 
 #[test]
-fn paths_match_tauri_resolution_with_home_fallback() {
+fn paths_match_legacy_resolution_with_home_fallback() {
     let _g = env_guard();
     with_env(
         &[
@@ -88,7 +88,7 @@ fn paths_match_tauri_resolution_with_home_fallback() {
             ("XDG_CONFIG_HOME", None),
         ],
         || {
-            assert_eq!(core_paths(), tauri_paths());
+            assert_eq!(core_paths(), legacy_paths());
             assert_eq!(
                 core_paths().1,
                 PathBuf::from("/home/tester/.config/io.searchis.desktop")
@@ -110,7 +110,7 @@ fn relative_xdg_values_are_ignored_like_dirs() {
             ("XDG_DATA_HOME", Some("relative/data")),
             ("XDG_CONFIG_HOME", Some("relative/config")),
         ],
-        || assert_eq!(core_paths(), tauri_paths()),
+        || assert_eq!(core_paths(), legacy_paths()),
     );
 }
 

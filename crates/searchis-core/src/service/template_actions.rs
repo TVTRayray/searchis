@@ -5,15 +5,11 @@
 
 use std::path::PathBuf;
 
-use super::{auto_paste_step, SnippetService};
+use super::SnippetService;
 use crate::{
     error::AppError,
     format_copy,
-    model::{
-        PasteOutcome, TemplateExportInput, TemplateExportOutcome, TemplateFormatCopyInput,
-        TemplateFormatCopyOutcome,
-    },
-    ports::{FormatClipboard, WindowManager},
+    model::{TemplateExportInput, TemplateExportOutcome},
     storage::FileRow,
     templates::{export, MAX_FILE_BYTES},
 };
@@ -32,59 +28,6 @@ impl SnippetService {
             let _ = self.template_scan();
         }
         result
-    }
-
-    pub fn template_format_copy(
-        &self,
-        input: TemplateFormatCopyInput,
-        clipboard: &dyn FormatClipboard,
-        window_manager: &dyn WindowManager,
-    ) -> Result<TemplateFormatCopyOutcome, AppError> {
-        check_operation_id(&input.operation_id)?;
-        let (row, path) = self.live_template(&input.id)?;
-        // 同一 operationId 只处理一次：重复投递在写剪贴板之前短路。
-        if self.is_operation_processed(&input.operation_id)? {
-            let snippet = self.get(&input.id)?;
-            return Ok(TemplateFormatCopyOutcome {
-                paste: PasteOutcome {
-                    snippet: self.item_for(&snippet),
-                    action: "copied".into(),
-                    target_valid: false,
-                    counted: false,
-                    auto_paste_disabled: false,
-                },
-                notes: Vec::new(),
-            });
-        }
-        let setting_enabled = self.repository.get_settings()?.0.auto_paste;
-        // 只有 md 与 xlsx 需要读文件内容；其他类型只提供路径。
-        let bytes = if matches!(row.ext.as_str(), "md" | "xlsx") {
-            read_template(&path)?
-        } else {
-            Vec::new()
-        };
-        let set = format_copy::build(&row.ext, &bytes, &path)?;
-        clipboard.set_formats(set.formats)?;
-        let (action, target_valid) =
-            auto_paste_step(input.auto_paste && setting_enabled, window_manager);
-        let (updated, counted) =
-            self.record_usage(&input.id, &input.operation_id)
-                .map_err(|_| {
-                    AppError::new(
-                        "DB_WRITE_FAILED",
-                        "已复制到剪贴板，但使用统计未更新。请稍后重试。",
-                    )
-                })?;
-        Ok(TemplateFormatCopyOutcome {
-            paste: PasteOutcome {
-                snippet: self.item_for(&updated),
-                action,
-                target_valid,
-                counted,
-                auto_paste_disabled: input.auto_paste && !setting_enabled,
-            },
-            notes: set.notes,
-        })
     }
 
     pub fn template_export(
@@ -149,8 +92,9 @@ mod tests {
 
     use super::*;
     use crate::{
-        model::{Snippet, TemplateImportInput},
-        ports::WindowHandle,
+        model::{Snippet, TemplateFormatCopyInput, TemplateImportInput},
+        ports::{FormatClipboard, PasteInjector},
+        service::paste_flow::InjectedPasteOutcome,
         storage::Repository,
     };
 
@@ -175,19 +119,13 @@ mod tests {
         injected: AtomicUsize,
     }
 
-    impl WindowManager for FakeWm {
-        fn get_active_window(&self) -> Result<Option<WindowHandle>, AppError> {
-            Ok(Some(WindowHandle(1)))
-        }
-        fn activate_window(&self, _: WindowHandle) -> Result<(), AppError> {
+    impl PasteInjector for FakeWm {
+        fn check_available(&self) -> Result<(), AppError> {
             Ok(())
         }
-        fn inject_ctrl_v(&self, _: WindowHandle) -> Result<(), AppError> {
+        fn inject_ctrl_v(&self) -> Result<(), AppError> {
             self.injected.fetch_add(1, Ordering::SeqCst);
             Ok(())
-        }
-        fn injection_available(&self) -> bool {
-            true
         }
     }
 
@@ -244,7 +182,7 @@ mod tests {
             auto_paste: bool,
             clipboard: &FakeFormats,
             wm: &FakeWm,
-        ) -> Result<TemplateFormatCopyOutcome, AppError> {
+        ) -> Result<InjectedPasteOutcome, AppError> {
             self.copy_with(
                 id,
                 &uuid::Uuid::new_v4().to_string(),
@@ -261,8 +199,8 @@ mod tests {
             auto_paste: bool,
             clipboard: &FakeFormats,
             wm: &FakeWm,
-        ) -> Result<TemplateFormatCopyOutcome, AppError> {
-            self.service.template_format_copy(
+        ) -> Result<InjectedPasteOutcome, AppError> {
+            self.service.template_format_copy_with_injector_after(
                 TemplateFormatCopyInput {
                     id: id.into(),
                     operation_id: operation_id.into(),
@@ -270,6 +208,8 @@ mod tests {
                 },
                 clipboard,
                 wm,
+                &|| {},
+                std::time::Duration::ZERO,
             )
         }
 

@@ -1,9 +1,9 @@
-//! KDE KGlobalAccel 全局快捷键：zbus 进程内 D-Bus 调用（取代 Tauri 版的 `gdbus` 命令行）。
+//! KDE KGlobalAccel 全局快捷键：zbus 进程内 D-Bus 调用（取代 迁移前版本的 `gdbus` 命令行）。
 //!
 //! - 服务 `org.kde.kglobalaccel`，对象 `/kglobalaccel`，接口 `org.kde.KGlobalAccel`；
 //!   使用 KF6 的 `QKeySequence` 方法（`shortcutKeys`、`setShortcutKeys`、
 //!   `globalShortcutAvailable`），不使用已弃用的 int 列表方法。
-//! - 组件名 `searchis`、动作 ID `toggle_picker` 与 Tauri 版一致，用户已有设置继续生效。
+//! - 组件名 `searchis`、动作 ID `toggle_picker` 与 迁移前版本一致，用户已有设置继续生效。
 //! - 更换快捷键：先查询目标组合是否被其他组件占用；写入后以 KGlobalAccel 返回的实际值
 //!   校验，不一致即恢复原快捷键并返回 `SHORTCUT_CONFLICT`。D-Bus 不可用时返回
 //!   `KGLOBALACCEL_UNAVAILABLE`，不改动原快捷键。
@@ -21,7 +21,7 @@ use crate::events::{emit, AppCommand, CommandSource, EventSender, PlatformEvent}
 pub const SHORTCUT_CONFLICT: &str = "SHORTCUT_CONFLICT";
 pub const KGLOBALACCEL_UNAVAILABLE: &str = "KGLOBALACCEL_UNAVAILABLE";
 
-/// 组件与动作 ID（与 Tauri 版 `KGlobalAccelManager::new("searchis", "toggle_picker")` 一致）。
+/// 组件与动作 ID（与 迁移前版本 `KGlobalAccelManager::new("searchis", "toggle_picker")` 一致）。
 pub const COMPONENT: &str = "searchis";
 pub const ACTION: &str = "toggle_picker";
 const COMPONENT_FRIENDLY: &str = "Searchis";

@@ -15,7 +15,7 @@ use crate::command::SettingsSection;
 use crate::style;
 use crate::theme::{active_tokens, radius};
 
-/// 左栏条目的行高与缩进（Tauri 版 `.manager-side-item` / `.manager-group-row`）。
+/// 左栏条目的行高与缩进（迁移前版本 `.manager-side-item` / `.manager-group-row`）。
 const NAV_HEIGHT: f32 = 34.0;
 const GROUP_HEIGHT: f32 = 32.0;
 const GROUP_INDENT: f32 = 14.0;
@@ -301,7 +301,7 @@ impl ManagerWindow {
                 )),
             );
         }
-        // 悬停时显示“重命名或移动”“删除分组”（Tauri 版 `GroupTree` 的行内动作）。
+        // 悬停时显示“重命名或移动”“删除分组”（迁移前版本 `GroupTree` 的行内动作）。
         let edit_group = group.clone();
         let delete_group = group.clone();
         row = row.child(

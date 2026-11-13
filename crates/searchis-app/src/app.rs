@@ -30,7 +30,7 @@ use crate::theme::{self, AppTheme, ThemePreference};
 use crate::windows::manager::{self, ManagerRoute, ManagerWindow};
 use crate::windows::quick_search::{self, actions::Ports};
 
-/// core 服务；数据库打不开时 `service` 为 None，界面显示 `startup_error`（沿用 Tauri 版语义）。
+/// core 服务；数据库打不开时 `service` 为 None，界面显示 `startup_error`（沿用 迁移前版本语义）。
 pub struct CoreState {
     pub service: Option<Arc<SnippetService>>,
     pub startup_error: Option<AppError>,
@@ -38,7 +38,7 @@ pub struct CoreState {
 }
 
 impl CoreState {
-    /// 数据库不可用时界面展示的错误（与 Tauri 版 `AppState::service` 的回退一致）。
+    /// 数据库不可用时界面展示的错误（与 迁移前版本 `AppState::service` 的回退一致）。
     pub fn unavailable_error(&self) -> Option<AppError> {
         match &self.service {
             Some(_) => None,
