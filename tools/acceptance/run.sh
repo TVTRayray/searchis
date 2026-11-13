@@ -10,11 +10,14 @@
 # the private XDG_DATA_HOME. With --ime the user's fcitx5 config and Rime data are
 # COPIED (cp -a) into the temp dir; the originals are only read.
 #
-# Usage: tools/acceptance/run.sh [--ime] [--no-build] [--keep] [--debug-app]
-#                                [--only main|ime|kglobalaccel|app|quick|manager|editing|mperf|mshots|eshots|perf|shots]
+# Usage: tools/acceptance/run.sh [--ime] [--no-build] [--keep-tmp] [--debug-app]
+#                                [--only main|ime|kglobalaccel|app|quick|manager|editing|settings|settingskga|onboarding|mperf|mshots|eshots|sshots|perf|shots]
 # The app session (G3 app-shell), the quick session (G4 quick-search) and the perf session
 # (NFR-PERF-01/06, 100 samples each) run the real `searchis` binary, release build by default
 # (latency targets are defined for release); --debug-app uses the debug build instead.
+# The private work dir (mktemp searchis-accept.*) is removed on exit, also after failures and Ctrl-C/TERM;
+# --keep-tmp (alias --keep) leaves it in place for inspection. A session whose kwin dies from a signal or that
+# records no PASS/FAIL result counts as FAIL.
 # --ime additionally drives the real app's quick search with fcitx5/Rime composition.
 # Exit status: 0 when no check failed (NOTE lines are platform observations), 1 otherwise,
 # 2 on missing prerequisites.
@@ -27,10 +30,10 @@ while (($#)); do
   case "$1" in
     --ime) with_ime=1 ;;
     --no-build) build=0 ;;
-    --keep) keep=1 ;;
+    --keep | --keep-tmp) keep=1 ;;
     --debug-app) app_profile=debug ;;
     --only) only="$2"; shift ;;
-    -h | --help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,25p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -44,7 +47,7 @@ if ((with_ime)); then
 fi
 
 want() { [[ -z "$only" || "$only" == "$1" ]]; }
-needs_app() { want app || want quick || want manager || want editing || want perf || [[ "$only" == mperf || "$only" == mshots || "$only" == eshots ]] || [[ "$only" == shots ]] || { want ime && ((with_ime)); }; }
+needs_app() { want app || want quick || want manager || want editing || want settings || [[ "$only" == settingskga ]] || want onboarding || want perf || [[ "$only" == mperf || "$only" == mshots || "$only" == eshots || "$only" == sshots ]] || [[ "$only" == shots ]] || { want ime && ((with_ime)); }; }
 if ((build)); then
   (cd "$root" && cargo build -q -p searchis-acceptance)
   if needs_app; then
@@ -69,6 +72,8 @@ results="$work/results.txt"
 : >"$results"
 if ((!keep)); then
   trap 'rm -rf "$work"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 fi
 echo "acceptance: work dir $work"
 
@@ -83,6 +88,8 @@ ime_listing >"$work/ime-before.txt"
 # run_session <name> <scenario> [extra kwin args...]; SESSION_TIMEOUT overrides the 180 s limit.
 run_session() {
   local name="$1" scenario="$2" limit="${SESSION_TIMEOUT:-180}"; shift 2
+  local before_lines
+  before_lines=$(grep -cE '^(PASS|FAIL)' "$results" || true)
   local dir="$work/$name" socket="searchis-accept-$name-$$" start end status=0
   mkdir -p "$dir/config" "$dir/data/applications" "$dir/runtime"
   chmod 700 "$dir/runtime"
@@ -122,6 +129,10 @@ EOF
   echo "session $name: $(((end - start) / 1000000)) ms (kwin exit $status)" | tee -a "$work/timing.txt"
   if ((status == 124)); then
     echo "FAIL $name/timeout - nested session exceeded $limit s" >>"$results"
+  elif ((status >= 128)); then
+    echo "FAIL $name/kwin-crashed - nested kwin_wayland ended by signal (exit $status), see $dir/kwin.log" >>"$results"
+  elif (($(grep -cE '^(PASS|FAIL)' "$results" || true) == before_lines)); then
+    echo "FAIL $name/no-results - session recorded no PASS/FAIL result (kwin exit $status), see $dir/kwin.log" >>"$results"
   fi
 }
 
@@ -149,12 +160,20 @@ want manager && run_session manager manager.sh --no-global-shortcuts
 # conflict, unsaved-leave confirmation), file template detail (open / open-with / export / formatted copy with
 # stand-ins), import via the stand-in FileChooser portal and drag-and-drop, group / blank-template dialogs.
 want editing && SESSION_TIMEOUT=300 run_session editing snippet-editing.sh --no-global-shortcuts
+# G6 settings-onboarding: settings view (every setting, shortcut dialog, zip export / import / reset, AC-36 round trip)
+# and the 6-step first-run wizard (environment check with measured values, resume after a crash, finish / skip).
+want settings && SESSION_TIMEOUT=300 run_session settings settings.sh --no-global-shortcuts
+# Same view against real KGlobalAccel in the nested KWin (shortcut change, conflict keeps the old one, key delivery).
+want settingskga && run_session settingskga settings-shortcut.sh
+want onboarding && SESSION_TIMEOUT=240 run_session onboarding onboarding.sh --no-global-shortcuts
 # NFR-PERF-02 for the manager list (10,000 snippets, 100 groups) in release; only with --only mperf.
 [[ "$only" == mperf ]] && SESSION_TIMEOUT=300 run_session mperf manager-perf.sh --no-global-shortcuts
 # Evidence screenshots of the manager window (only with --only mshots; SHOTS_DIR selects the output directory).
 [[ "$only" == mshots ]] && run_session mshots manager-shots.sh --no-global-shortcuts
 # G5b evidence screenshots (text form, sensitive, file template, dialogs; light and dark); only with --only eshots.
 [[ "$only" == eshots ]] && run_session eshots snippet-editing-shots.sh --no-global-shortcuts
+# G6 evidence screenshots (settings sections, shortcut dialog, wizard steps; light and dark); only with --only sshots.
+[[ "$only" == sshots ]] && SESSION_TIMEOUT=240 run_session sshots settings-shots.sh --no-global-shortcuts
 # Evidence screenshots (only with --only shots; SHOTS_DIR selects the output directory).
 [[ "$only" == shots ]] && run_session shots quick-shots.sh --no-global-shortcuts
 
@@ -177,9 +196,6 @@ fail_count=$(grep -c '^FAIL' "$results" || true)
 note_count=$(grep -c '^NOTE' "$results" || true)
 echo "===== summary: $pass_count passed, $fail_count failed, $note_count notes, total $(((total_end - total_start) / 1000000)) ms"
 if ((fail_count > 0)); then
-  if ((!keep)); then
-    trap - EXIT
-    echo "work dir kept for inspection: $work"
-  fi
+  ((keep)) || echo "work dir removed on exit; rerun with --keep-tmp to inspect it"
   exit 1
 fi

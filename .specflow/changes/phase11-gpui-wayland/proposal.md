@@ -55,6 +55,8 @@ Searchis 现由 Tauri 2 + React（WebKitGTK）实现，平台集成按 X11 设�
 - [x] fake_input 授权（2026-11-11 人工决策 A）：KWin 6.8.1 实测不按 `.desktop` 的 `X-KDE-Wayland-Interfaces` 限制 fake_input。`wayland-platform` 场景改为“fake_input 不可用时退化”（协议缺失/连接失败/设备失效，以 paster 单元测试为证据），`.desktop` 保留声明以兼容会限制的 KWin；宪法 §5、PRD D-21 同步改述。无产品代码改动。
 - [x] CRLF 换行保真（2026-11-13 人工决策）：gpui-kit 编辑器在 CRLF 正文中按 Enter 插入 `\n`。保存时若原正文为纯 CRLF，则把正文中的裸 `\n` 统一为 `\r\n`；原正文为 LF 或已混用时不改写。由 `snippet-editing` 修复轮实现并以单元测试覆盖。
 - [x] 管理窗口快捷键（2026-11-13 人工确认）：采用 G5a/G5b 定义的 `crates/searchis-app/src/windows/manager/keys.rs` `SHORTCUTS` 全部键位（Ctrl+F/J/K/N/E/S/R/T/O/I、Ctrl+1～4、Ctrl+[ ]、Ctrl+/ 或 F1、Ctrl+Shift+C/H/O/E/M/X/N/Delete、Delete、Shift+Delete、F2、Esc→Tab）；`settings-onboarding` 速查对话框以此为准，并把文案「显示 / 隐蔽」改为「显示 / 隐藏」。
+- [x] settings-onboarding 行为选择（2026-11-13 人工确认）：(a) 首次向导只在默认入口（ShowManager / 无参启动）显示，`--background` 与托盘显式入口不被拦截；(b) 开机启动开关显示 XDG Autostart 实际状态，首次运行不自动创建自启条目；(c) 备份导入沿用 core 合并语义，不删除现有条目；(d) 全局快捷键改为 Enter/按钮提交。
+- [x] 敏感正文文案（2026-11-13 人工决策）：统一使用「隐藏」——速查表「显示 / 隐藏」、详情按钮「隐藏」、遮挡面板「已安全隐藏」。
 
 ## Source Requirements
 

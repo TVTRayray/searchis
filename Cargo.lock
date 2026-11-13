@@ -5952,6 +5952,7 @@ name = "searchis-app"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "chrono",
  "gpui-kit",
  "searchis-core",
  "searchis-platform",

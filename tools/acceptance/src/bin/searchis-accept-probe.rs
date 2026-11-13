@@ -8,6 +8,7 @@
 //!                        2=没有运行中的实例（调用方应启动新实例），3=未送达
 //!   caps                 一次性能力检测（不建立注入设备，依据为注册表）
 //!   fallback <text>      一次性：建立注入设备、复制文本、尝试 Ctrl+V，打印结果后持有剪贴板 3 秒
+//!   hold-shortcut <组合键> [秒]   另一个组件占用该全局快捷键并保持（G6：设置视图快捷键冲突验收）
 //!   shortcut             KGlobalAccel 场景：注册 Alt+O、冲突保留、等待按键/调用信号
 //!
 //! 日志只含状态与错误码，不含剪贴板内容（与产品日志规则一致）。
@@ -250,6 +251,26 @@ fn shortcut() {
     }
 }
 
+/// 以另一个组件占用 `combo` 并保持 `seconds` 秒（默认 120）；Searchis 改用它必须得到 SHORTCUT_CONFLICT。
+fn hold_shortcut(combo: &str, seconds: u64) -> i32 {
+    let other = zbus::blocking::Connection::session()
+        .ok()
+        .and_then(|conn| GlobalShortcut::with_connection(conn, "searchis-acceptance-holder", "hold").ok());
+    match other.as_ref().map(|o| o.set(combo)) {
+        Some(Ok(a)) => out!("HOLD_SET ok {a}"),
+        Some(Err(e)) => {
+            out!("HOLD_SET err {}", e.code);
+            return 1;
+        }
+        None => {
+            out!("HOLD_SET err connect");
+            return 1;
+        }
+    }
+    std::thread::sleep(Duration::from_secs(seconds));
+    0
+}
+
 fn recv_timeout<T>(rx: &async_channel::Receiver<T>, timeout: Duration) -> Option<T> {
     let deadline = std::time::Instant::now() + timeout;
     loop {
@@ -283,8 +304,12 @@ fn main() {
             shortcut();
             0
         }
+        Some("hold-shortcut") => hold_shortcut(
+            args.get(1).map(String::as_str).unwrap_or("Ctrl+Alt+J"),
+            args.get(2).and_then(|n| n.parse().ok()).unwrap_or(120),
+        ),
         _ => {
-            eprintln!("usage: searchis-accept-probe app|send <flag>|caps|fallback <text>|shortcut");
+            eprintln!("usage: searchis-accept-probe app|send <flag>|caps|fallback <text>|shortcut|hold-shortcut <combo>");
             64
         }
     };

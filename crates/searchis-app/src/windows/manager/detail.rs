@@ -14,7 +14,6 @@ use gpui_kit::{
 use searchis_core::error::AppError;
 
 use super::editing::Detail;
-use super::keys::SHORTCUTS;
 use super::model::{Row, short_date};
 use super::{ManagerRoute, ManagerWindow};
 use crate::style::{self, ButtonTier};
@@ -36,8 +35,8 @@ impl ManagerWindow {
                 Some(Detail::Text(form)) => self.text_form(form, cx),
                 _ => page("新建文本片段", "填写 Key、标题与正文后保存。", cx),
             },
-            ManagerRoute::Settings(section) => page(section.label(), "设置", cx),
-            ManagerRoute::Shortcuts => self.shortcut_list(cx),
+            // 设置与向导由各自的视图占满窗口（`ManagerWindow::render`），不经过右栏。
+            ManagerRoute::Settings(_) | ManagerRoute::Onboarding => div().into_any_element(),
         };
         div()
             .id("manager-detail")
@@ -217,9 +216,9 @@ impl ManagerWindow {
                     .text_size(px(12.))
                     .text_color(t.fg_muted.hsla())
                     .role(Role::Group)
-                    .aria_label("敏感文本正文已隐蔽")
+                    .aria_label("敏感文本正文已隐藏")
                     .child(style::icon(IconName::Shield, 24., cx).text_color(t.warning.hsla()))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.fg.hsla()).child("敏感文本正文默认已安全隐蔽"))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.fg.hsla()).child("敏感文本正文默认已安全隐藏"))
                     .child("详情中不会显示正文。"),
             );
         }
@@ -235,40 +234,6 @@ impl ManagerWindow {
             .pb(px(30.))
             .child(header)
             .child(card)
-            .into_any_element()
-    }
-
-    fn shortcut_list(&self, cx: &mut Context<Self>) -> AnyElement {
-        let t = active_tokens(cx);
-        let mut list = div().flex().flex_col().gap(px(2.));
-        for (keys, description) in SHORTCUTS {
-            list = list.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(12.))
-                    .py(px(8.))
-                    .border_b_1()
-                    .border_color(t.border.hsla())
-                    .text_size(px(12.5))
-                    .child(div().text_color(t.fg_secondary.hsla()).child(*description))
-                    .child(style::kbd(*keys, cx)),
-            );
-        }
-        div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .max_w(px(760.))
-            .mx_auto()
-            .gap(px(14.))
-            .px(px(28.))
-            .pt(px(22.))
-            .pb(px(30.))
-            .child(style::heading("快捷键速查", 28., cx))
-            .child(style::muted_text("管理窗口快捷键；检索窗口快捷键见其底栏。", cx))
-            .child(list)
             .into_any_element()
     }
 

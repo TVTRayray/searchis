@@ -24,7 +24,6 @@ impl ManagerWindow {
     pub(super) fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = active_tokens(cx);
         let entity = cx.entity();
-        let shortcuts = entity.clone();
         let settings = entity;
         let counts = &self.library.counts;
 
@@ -112,9 +111,7 @@ impl ManagerWindow {
                     .border_color(t.border.hsla())
                     .child(
                         style::icon_button("manager-shortcuts", IconName::Keyboard, "键盘快捷键速查", cx).on_click(
-                            move |_, window, cx| {
-                                shortcuts.update(cx, |view, cx| view.navigate(ManagerRoute::Shortcuts, window, cx));
-                            },
+                            |_, window, cx| super::shortcuts::open(window, cx),
                         ),
                     )
                     .child(

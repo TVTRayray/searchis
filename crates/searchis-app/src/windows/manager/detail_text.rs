@@ -151,7 +151,7 @@ impl ManagerWindow {
                 style::button("manager-reveal", ButtonTier::Quiet, cx)
                     .small()
                     .icon(Icon::new(if form.revealed { IconName::EyeOff } else { IconName::Eye }))
-                    .label(if form.revealed { "隐蔽" } else { "显示明文" })
+                    .label(if form.revealed { "隐藏" } else { "显示明文" })
                     .on_click(cx.listener(|this, _, window, cx| this.toggle_reveal(window, cx))),
             );
         }
@@ -174,7 +174,7 @@ impl ManagerWindow {
                 .role(Role::Button)
                 .aria_label("显示敏感文本正文")
                 .child(style::icon(IconName::Shield, 24., cx).text_color(t.warning.hsla()))
-                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.fg.hsla()).child("敏感文本正文默认已安全隐蔽"))
+                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(t.fg.hsla()).child("敏感文本正文默认已安全隐藏"))
                 .child("点击此处或按 Ctrl+Shift+H 显示明文正文")
                 .on_click(cx.listener(|this, _, window, cx| this.toggle_reveal(window, cx)))
                 .into_any_element()

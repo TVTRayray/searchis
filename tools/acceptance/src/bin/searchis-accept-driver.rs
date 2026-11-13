@@ -4,7 +4,7 @@
 //! 任意按键注入 API 只允许存在于测试驱动）。
 //!
 //! 指令（每行一条）：
-//!   type <小写字母/数字/空格/-/.>   逐键输入
+//!   type <字母/数字/空格/-/./+/_/斜杠>   逐键输入（大写字母、`+`、`_` 经 Shift 输入）
 //!   enter | space | backspace | escape | tab | up | down | delete | f1    单键
 //!   chord <mod>[+<mod>…]+<key>   组合键，如 `chord alt+o`、`chord ctrl+v`、`chord ctrl+enter`、`chord shift+enter`、`chord ctrl+rbracket`、`chord ctrl+slash`、`chord ctrl+shift+delete`
 //!   ctrl-v                       等同 `chord ctrl+v`（契约 31 的指令名）
@@ -12,6 +12,7 @@
 //!   f2 | home | end              单键（`chord ctrl+end` 等组合同样可用）
 //!   pointer <x> <y>              指针移动到输出坐标（绝对，逻辑像素）
 //!   pointer-drag <x1> <y1> <x2> <y2>   左键在 (x1,y1) 按下，分 20 步移到 (x2,y2) 后松开（拖放）
+//!   click <x> <y>                指针移动到 (x,y) 并单击左键
 //!
 //! 与产品代码相同的约束：设备在启动时建立并常驻；预热用零位移指针移动，
 //! 不用按键（Shift/Ctrl 单击会切换 Rime 中英文，原型报告约束 2）。
@@ -125,6 +126,19 @@ fn letter_code(ch: char) -> Option<u32> {
     }
 }
 
+const KEY_EQUAL: u32 = 13;
+
+/// `type` 支持的字符：(键码, 是否需要 Shift)。
+fn typed_code(ch: char) -> Option<(u32, bool)> {
+    match ch {
+        'A'..='Z' => letter_code(ch.to_ascii_lowercase()).map(|code| (code, true)),
+        '+' => Some((KEY_EQUAL, true)),
+        '_' => Some((12, true)),
+        '/' => Some((KEY_SLASH, false)),
+        _ => letter_code(ch).map(|code| (code, false)),
+    }
+}
+
 fn named_code(name: &str) -> Option<u32> {
     Some(match name {
         "enter" => KEY_ENTER,
@@ -160,7 +174,14 @@ fn run_line(kb: &mut Keyboard, line: &str) -> Result<(), String> {
     match cmd {
         "type" => {
             for ch in rest.chars() {
-                kb.tap(letter_code(ch).ok_or_else(|| format!("unsupported char {ch:?}"))?)?;
+                let (code, shift) = typed_code(ch).ok_or_else(|| format!("unsupported char {ch:?}"))?;
+                if shift {
+                    kb.key(KEY_LEFTSHIFT, true)?;
+                }
+                kb.tap(code)?;
+                if shift {
+                    kb.key(KEY_LEFTSHIFT, false)?;
+                }
                 std::thread::sleep(Duration::from_millis(15));
             }
             Ok(())
@@ -181,6 +202,15 @@ fn run_line(kb: &mut Keyboard, line: &str) -> Result<(), String> {
             let v: Vec<f64> = rest.split_whitespace().filter_map(|n| n.parse().ok()).collect();
             let [x, y] = v[..] else { return Err("usage: pointer <x> <y>".into()) };
             kb.pointer(x, y)
+        }
+        "click" => {
+            let v: Vec<f64> = rest.split_whitespace().filter_map(|n| n.parse().ok()).collect();
+            let [x, y] = v[..] else { return Err("usage: click <x> <y>".into()) };
+            kb.pointer(x, y)?;
+            std::thread::sleep(Duration::from_millis(120));
+            kb.button(true)?;
+            std::thread::sleep(Duration::from_millis(60));
+            kb.button(false)
         }
         "pointer-drag" => {
             let v: Vec<f64> = rest.split_whitespace().filter_map(|n| n.parse().ok()).collect();

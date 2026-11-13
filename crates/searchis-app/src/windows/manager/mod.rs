@@ -4,7 +4,8 @@
 //! 底部三按钮）、中栏（搜索、类型筛选、排序、虚拟列表、空状态）、回收站视图（恢复、彻底删除、清空、
 //! Key 冲突拒绝恢复）与键盘操作。G5b（`snippet-editing`）填充右栏：文本片段表单与代码编辑器、
 //! 文件模板详情（[`editing`]）、分组 / 新建模板 / 打开方式对话框（[`dialogs`]）、导入与拖入（[`import`]）。
-//! 设置视图由 G6（`settings-onboarding`）填充。
+//! G6（`settings-onboarding`）：设置视图（[`settings`]，含备份与重置）、快捷键速查对话框（[`shortcuts`]）与首次使用向导
+//! （[`onboarding`]）；设置与向导占满窗口，不经过左 / 中 / 右三栏。
 //!
 //! 数据与筛选规则见 [`model`]，表单规则见 [`form`]，键盘语义见 [`keys`]。列表只渲染纯文本元素，行内与无障碍名称
 //! 从不包含正文（敏感遮挡）；探针与日志只记录视图名、计数、耗时与错误码，不含分组名、标签名或查询词。
@@ -20,6 +21,10 @@ mod import;
 pub mod keys;
 mod list;
 pub mod model;
+mod onboarding;
+mod settings;
+pub mod settings_text;
+mod shortcuts;
 mod sidebar;
 
 use std::collections::HashSet;
@@ -63,8 +68,8 @@ pub enum ManagerRoute {
     NewSnippet,
     /// 设置视图的某个分节。
     Settings(SettingsSection),
-    /// 快捷键速查。
-    Shortcuts,
+    /// 首次使用向导（尚未完成时代替片段库）。
+    Onboarding,
 }
 
 impl ManagerRoute {
@@ -74,7 +79,7 @@ impl ManagerRoute {
             ManagerRoute::NewSnippet => "new-snippet",
             ManagerRoute::Settings(SettingsSection::About) => "settings-about",
             ManagerRoute::Settings(_) => "settings",
-            ManagerRoute::Shortcuts => "shortcuts",
+            ManagerRoute::Onboarding => "onboarding",
         }
     }
 }
@@ -165,6 +170,10 @@ pub struct ManagerWindow {
     busy: bool,
     /// 下一帧清空搜索框（编辑请求在没有 Window 的位置处理时使用）。
     clear_search_input: bool,
+    /// 设置视图（首次进入设置时创建，之后复用）。
+    settings_view: Option<Entity<settings::SettingsView>>,
+    /// 首次使用向导（未完成时存在）。
+    onboarding: Option<Entity<onboarding::Onboarding>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -240,16 +249,25 @@ impl ManagerWindow {
             scan_summary: None,
             busy: false,
             clear_search_input: false,
+            settings_view: None,
+            onboarding: None,
             _subscriptions: subscriptions,
         };
         if this.error.is_none() {
             this.reload(cx);
             // 打开管理窗口时后台扫描模板目录（System Spec `file-templates`）。
             this.rescan(cx);
-            if route == ManagerRoute::NewSnippet {
-                this.start_new(None, window, cx);
-            } else {
-                this.route = route;
+            match route {
+                ManagerRoute::NewSnippet => this.start_new(None, window, cx),
+                ManagerRoute::Settings(section) => {
+                    this.ensure_settings(section, window, cx);
+                    this.route = route;
+                }
+                // 默认入口：向导尚未完成时先显示向导（FR-ONB-01）。
+                ManagerRoute::Library if this.onboarding_pending(cx) => {
+                    this.start_onboarding(window, cx);
+                }
+                _ => this.route = route,
             }
         } else {
             this.route = route;
@@ -271,10 +289,20 @@ impl ManagerWindow {
             self.start_new(None, window, cx);
             return;
         }
+        // 向导未完成时“片段库”入口回到向导（设置里按 Esc 返回向导）；向导里没有可去的片段库。
+        let route = if route == ManagerRoute::Library && self.onboarding.is_some() { ManagerRoute::Onboarding } else { route };
+        if route == ManagerRoute::Onboarding && self.route == ManagerRoute::Onboarding {
+            return;
+        }
         self.guard_leave(window, cx, move |this, window, cx| {
             // 离开新建表单时焦点回到窗口本身（表单输入框随之卸载）。
             if this.route == ManagerRoute::NewSnippet {
                 this.detail = None;
+                window.focus(&this.focus, cx);
+            }
+            if let ManagerRoute::Settings(section) = route {
+                this.ensure_settings(section, window, cx);
+            } else if this.route != route {
                 window.focus(&this.focus, cx);
             }
             this.route = route;
@@ -795,7 +823,15 @@ impl ManagerWindow {
             .search
             .update(cx, |state, cx| state.marked_text_range(window, cx))
             .is_some_and(|range| !range.is_empty());
-        search || self.detail_composing(window, cx)
+        let settings = match (&self.settings_view, self.route) {
+            (Some(view), ManagerRoute::Settings(_)) => view.update(cx, |view, cx| view.composing(window, cx)),
+            _ => false,
+        };
+        let onboarding = match (&self.onboarding, self.route) {
+            (Some(view), ManagerRoute::Onboarding) => view.update(cx, |view, cx| view.composing(window, cx)),
+            _ => false,
+        };
+        search || settings || onboarding || self.detail_composing(window, cx)
     }
 
     /// 拦截到的按键；返回 true 表示已处理（不再交给输入框或其他处理器）。
@@ -849,6 +885,18 @@ impl ManagerWindow {
         let Some(command) = keys::command_for(press, area, composing) else {
             return false;
         };
+        // 设置与向导没有片段库的列表 / 表单：库内快捷键一律不生效（Delete 等不能作用到看不见的条目）。
+        match self.route {
+            ManagerRoute::Settings(_) => return self.on_settings_key(&command, window, cx),
+            ManagerRoute::Onboarding => {
+                if command == ManagerKey::Shortcuts {
+                    shortcuts::open(window, cx);
+                    return true;
+                }
+                return false;
+            }
+            _ => {}
+        }
         probe::emit("manager-key", &[("cmd", &keys::name(command))]);
         match command {
             ManagerKey::FocusSearch => self.search.update(cx, |state, cx| state.focus(window, cx)),
@@ -902,7 +950,7 @@ impl ManagerWindow {
                 let next = model::step_view(&order, &self.filter, delta);
                 self.set_filter(next, window, cx);
             }
-            ManagerKey::Shortcuts => self.navigate(ManagerRoute::Shortcuts, window, cx),
+            ManagerKey::Shortcuts => shortcuts::open(window, cx),
             ManagerKey::QuickSearch => cx.defer(|cx| app::dispatch(AppCommand::ShowQuickSearch, cx)),
             ManagerKey::Escape => {
                 if area == FocusArea::Detail && self.route == ManagerRoute::NewSnippet {
@@ -1081,6 +1129,12 @@ impl Render for ManagerWindow {
         let tokens = active_tokens(cx);
         let content = match self.error.clone() {
             Some(error) => self.error_page(&error, cx).into_any_element(),
+            None if matches!(self.route, ManagerRoute::Settings(_)) && self.settings_view.is_some() => {
+                self.settings_view.clone().map_or_else(|| div().into_any_element(), |view| div().size_full().child(view).into_any_element())
+            }
+            None if self.route == ManagerRoute::Onboarding && self.onboarding.is_some() => {
+                self.onboarding.clone().map_or_else(|| div().into_any_element(), |view| div().size_full().child(view).into_any_element())
+            }
             None => div()
                 .id("manager-drop-target")
                 .relative()

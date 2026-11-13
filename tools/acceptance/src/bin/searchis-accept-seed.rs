@@ -444,6 +444,71 @@ fn usage(service: &SnippetService, key: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// G6：创建 `n` 条文本片段（key `many-001`…），检索结果数验收用。
+fn many(service: &SnippetService, n: usize) -> Result<(), String> {
+    for i in 1..=n {
+        let key = format!("many-{i:03}");
+        service
+            .create(snippet(&key, &format!("批量条目 {i}"), &format!("many {i}"), None))
+            .map_err(|e| e.code.to_string())?;
+    }
+    Ok(())
+}
+
+/// G6（AC-36）：两层分组「归档 / 旧版本」，并把 many-001…003 放进子分组。
+fn nested_groups(service: &SnippetService) -> Result<(), String> {
+    let code = |e: searchis_core::error::AppError| e.code.to_string();
+    let root = service
+        .group_create(GroupCreateInput { name: "归档".into(), parent_id: None, request_id: request_id() })
+        .map_err(code)?;
+    let child = service
+        .group_create(GroupCreateInput { name: "旧版本".into(), parent_id: Some(root.id), request_id: request_id() })
+        .map_err(code)?;
+    for n in 1..=3 {
+        let item = find(service, &format!("many-{n:03}"))?;
+        service
+            .update(searchis_core::model::UpdateSnippetInput {
+                id: item.id,
+                revision: item.revision,
+                key: item.key,
+                title: item.title,
+                content: item.content,
+                aliases: item.aliases,
+                tags: item.tags,
+                sensitive: item.sensitive,
+                pinned: item.pinned,
+                group_id: Some(child.id.clone()),
+                language: Some(item.language),
+            })
+            .map_err(code)?;
+    }
+    Ok(())
+}
+
+/// G6（AC-36）：把条目（含文件模板）放进回收站。
+fn trash(service: &SnippetService, key: &str) -> Result<(), String> {
+    let item = find(service, key)?;
+    service.trash_move(&item.id).map(drop).map_err(|e| e.code.to_string())
+}
+
+/// G6：打印全部设置（验收读取；只含设置值与计数，不含片段内容）。
+fn show_settings(service: &SnippetService) -> Result<(), String> {
+    let response = service.get_settings(false).map_err(|e| e.code.to_string())?;
+    let s = response.settings;
+    println!(
+        "SETTINGS shortcut={} autoPaste={} launchAtLogin={} theme={} maxResults={} trashDays={} exportDir={} onboarding={}",
+        s.global_shortcut,
+        s.auto_paste,
+        s.launch_at_login,
+        s.theme,
+        s.max_results_count,
+        s.trash_auto_purge_days.map_or("off".to_string(), |d| d.to_string()),
+        s.export_dir.as_deref().unwrap_or("none"),
+        s.onboarding_completed_at.as_deref().unwrap_or("none"),
+    );
+    Ok(())
+}
+
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = open().and_then(|service| match args.first().map(String::as_str) {
@@ -470,6 +535,10 @@ fn main() -> std::process::ExitCode {
                 .map_err(|e| e.code.to_string()),
             _ => Err("usage: snippet <key> <content>".into()),
         },
+        Some("nested-groups") => nested_groups(&service),
+        Some("trash") => trash(&service, args.get(1).map(String::as_str).unwrap_or_default()),
+        Some("many") => many(&service, args.get(1).and_then(|n| n.parse().ok()).unwrap_or(60)),
+        Some("show-settings") => show_settings(&service),
         Some("usage") => usage(&service, args.get(1).map(String::as_str).unwrap_or_default()),
         Some("show-theme") => service
             .get_settings(false)

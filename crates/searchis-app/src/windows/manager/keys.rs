@@ -8,7 +8,7 @@
 //! G5b 编辑与文件模板：`Ctrl+S` 保存、`Ctrl+Shift+N` 新建分组、`F2` 重命名或移动当前分组、
 //! `Shift+Delete` 删除当前分组、`Ctrl+I` 导入文件、`Ctrl+Shift+M` / `Ctrl+Shift+X` 新建空白 md / xlsx、
 //! `Ctrl+O` 打开文件模板、`Ctrl+Shift+O` 打开方式、`Ctrl+Shift+E` 导出、`Ctrl+Shift+C` 复制
-//! （文件模板为带格式复制）、`Ctrl+Shift+H` 显示 / 隐蔽敏感正文。
+//! （文件模板为带格式复制）、`Ctrl+Shift+H` 显示 / 隐藏敏感正文。
 
 use crate::windows::quick_search::keys::KeyPress;
 
@@ -80,7 +80,7 @@ pub enum ManagerKey {
     Export,
     /// Ctrl+Shift+C：复制所选文本片段 / 带格式复制所选文件模板。
     Copy,
-    /// Ctrl+Shift+H：显示或隐蔽敏感正文。
+    /// Ctrl+Shift+H：显示或隐藏敏感正文。
     Reveal,
 }
 
@@ -200,7 +200,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Ctrl + S", "保存右栏表单"),
     ("Esc，Tab", "正文编辑器中 Tab 用于缩进：先按 Esc 再按 Tab 移出编辑器"),
     ("Ctrl + Shift + C", "复制所选条目（文件模板为带格式复制）"),
-    ("Ctrl + Shift + H", "显示 / 隐蔽敏感正文"),
+    ("Ctrl + Shift + H", "显示 / 隐藏敏感正文"),
     ("Ctrl + O", "用默认应用打开所选文件模板"),
     ("Ctrl + Shift + O", "选择打开方式"),
     ("Ctrl + Shift + E", "导出所选文件模板"),

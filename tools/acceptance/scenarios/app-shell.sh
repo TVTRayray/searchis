@@ -52,7 +52,7 @@ portal() {
 
 # Sample data (groups, snippets incl. one sensitive, one file template) so the privacy check below
 # has real content to look for.
-"$SEED" sample >seed.log 2>&1
+"$SEED" sample >seed.log 2>&1 && "$SEED" onboarded >>seed.log 2>&1
 seed_rc=$?
 check app/seed "sample data written to the private XDG_DATA_HOME" test "$seed_rc" = 0
 
@@ -134,8 +134,14 @@ check app/new-snippet-route "--new-snippet (tray 'new snippet' command) routes t
 send --about
 check app/about-route "--about routes to settings/about" wait_for app.log 'manager-route route=settings-about' 5
 
+# Esc leaves the settings view for the library (G6); the library's left bar has the theme button.
+sleep 0.5
+echo escape >&7
+check app/settings-esc-back "Esc in the settings view returns to the library" \
+  wait_for app.log 'manager-route route=library' 5
+
 # ---------------------------------------------------------------- left-sidebar theme button (keyboard)
-# Tab order in the placeholder manager: shortcuts → theme → settings.
+# Tab order in the library: shortcuts → theme → settings.
 sleep 0.5
 echo tab >&7; sleep 0.2; echo tab >&7; sleep 0.2; echo space >&7
 check app/theme-toggle "left-sidebar theme button switches to ember-dark" \

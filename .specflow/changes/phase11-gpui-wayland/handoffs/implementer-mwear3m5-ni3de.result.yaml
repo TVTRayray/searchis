@@ -1,0 +1,70 @@
+task_id: implementer-mwear3m5-ni3de
+lease_id: lease-mwear3m5-c35v1
+outcome: completed
+summary: >-
+  G6 settings-onboarding 完成（tasks 7.1～7.6；7.7 实机为 pending_human，未勾选）。管理窗口新增三块，全部在 gpui-kit 中实现：
+  1) 设置视图（settings.rs + settings/backup.rs）：左侧“返回片段 + 七个分节”导航与滚动页，七个分节与基准截图同构；全部设置项读写 core
+  并即时生效——全局快捷键（先向 KGlobalAccel 注册再保存，任一步失败保留原值；保存失败时把已注册的新键还原）、开机启动（XDG Autostart
+  真实条目，Exec=当前可执行文件 --background，开关与“实际状态”都以文件为准，写入后回读校验）、自动粘贴、主题三卡片（“浅色 植物 /
+  深色 暖炭 / 跟随系统”，Tab 可达、Enter/Space 选择，立即应用并保存）、最大结果数、回收站自动清理、导出目录（portal 目录选择、键入路径
+  + Enter/应用、恢复默认、core 校验错误就地显示）、模板目录只读路径与 xdg-open 打开（参数数组）、明文说明；关于分节（版本取
+  CARGO_PKG_VERSION，文案 Arch/KDE Plasma 6/Wayland）。托盘/IPC 的设置与关于命令滚动到对应分节；Tab 把焦点移进另一个分节时滚到该分节。
+  2) 备份与重置：zip 导出（估算与上限提示、含敏感片段先走 windows/dialogs.rs 的敏感导出确认、portal SaveFile 选路径、后台线程 +
+  进度条，期间界面持续渲染）、导入（portal 选文件、后台校验解压、无效备份列出错误、预览、有 Key 冲突时走 windows/dialogs.rs 的 Key 冲突选择
+  对话框——取消丢弃暂存，覆盖才在 core 单事务提交、失败文案明确“已整体回滚”）、重置示例数据确认；导入/重置后管理窗口重新载入并重新扫描。
+  G5b 留下的两个对话框组件由此接入并在嵌套 KWin 验收（key_conflict 增加可选预览摘要参数）。
+  3) 快捷键速查对话框（shortcuts.rs）：按“检索窗口 通用/文本片段/文件模板、管理窗口 导航/文本片段/文件模板/分组”七组列出，管理窗口键位直接取自
+  keys::SHORTCUTS（单元测试保证每项恰好属于一组），“显示 / 隐蔽”已改为“显示 / 隐藏”；左栏按钮与 Ctrl+/、F1 打开，Esc 关闭（取代原先占满右栏的
+  ManagerRoute::Shortcuts）。4) 首次向导（onboarding.rs）六步：产品说明、全局快捷键（共用设置的注册逻辑）、环境检查（平台层 capability::detect 实测值，
+  含 fake_input 实测注入设备与托盘 Watcher；不满足基线显示检测值与基线，fake_input 不可用显示“自动粘贴将退化为仅复制”）、创建首条片段、检索演练
+  （不碰剪贴板与按键）、完成；每步写 onboardingCompletedAt="step:N"（core 约定），异常退出后回到上次步骤，只有第 6 步“开始使用”或“跳过向导”才写完成时间。
+  默认入口（ShowManager）在向导未完成时显示向导；托盘设置/关于等显式入口不被向导拦截，Esc 返回向导。纯逻辑与文案在 settings_text.rs（含单元测试）。
+  验收：新增嵌套 KWin 会话 settings（63 项）、settingskga（16 项，真实 KGlobalAccel）、onboarding（39 项）与 sshots（26 张浅/深截图，
+  evidence/settings-onboarding/），AC-36 往返以逐条指纹与模板字节哈希比较。验收中发现并修复一个 gpui 重入崩溃（设置路由 Esc 经设置视图回调管理窗口，
+  “cannot update ManagerWindow while it is already being updated”），现直接在管理窗口内导航。
+evidence:
+  changed_files:
+    - crates/searchis-app/src/app.rs（toggle_theme 拆出 set_theme，设置视图共用）
+    - crates/searchis-app/src/assets.rs（G6 图标：ArrowLeft/ArrowRight/Zap/HardDrive/Monitor/ShieldCheck/Sparkles/CircleCheck）
+    - crates/searchis-app/src/lib.rs（文档）
+    - crates/searchis-app/src/windows/dialogs.rs（Key 冲突对话框增加可选预览摘要；文案单元测试）
+    - crates/searchis-app/src/windows/manager/mod.rs（路由 Onboarding、设置视图/向导实体、按键门控、渲染分支；移除 Shortcuts 路由）
+    - crates/searchis-app/src/windows/manager/detail.rs（移除 shortcut_list）
+    - crates/searchis-app/src/windows/manager/sidebar.rs（速查按钮打开对话框）
+    - crates/searchis-app/src/windows/manager/keys.rs（“显示 / 隐藏敏感正文”）
+    - crates/searchis-app/src/windows/manager/settings.rs（新）
+    - crates/searchis-app/src/windows/manager/settings/backup.rs（新）
+    - crates/searchis-app/src/windows/manager/settings_text.rs（新）
+    - crates/searchis-app/src/windows/manager/shortcuts.rs（新）
+    - crates/searchis-app/src/windows/manager/onboarding.rs（新）
+    - crates/searchis-app/tests/settings_onboarding.rs（新）
+    - tools/acceptance/run.sh、README.md
+    - tools/acceptance/scenarios/settings.sh、settings-shortcut.sh、onboarding.sh、settings-shots.sh（新）
+    - tools/acceptance/scenarios/app-shell.sh、manager.sh、manager-perf.sh、quick-search.sh（种子标记已完成向导；速查改为对话框探针；设置内 Esc 返回）
+    - tools/acceptance/backup-fingerprint.py（新）
+    - tools/acceptance/src/bin/searchis-accept-driver.rs（click、大写/+/_//）
+    - tools/acceptance/src/bin/searchis-accept-portal.rs（SaveFile、目录选择、PORTAL_SAVE_LIST）
+    - tools/acceptance/src/bin/searchis-accept-probe.rs（hold-shortcut）
+    - tools/acceptance/src/bin/searchis-accept-seed.rs（many、nested-groups、trash、show-settings）
+    - .specflow/changes/phase11-gpui-wayland/tasks.md（勾选 7.1～7.6）
+    - .specflow/changes/phase11-gpui-wayland/evidence/settings-onboarding-acceptance.txt
+    - .specflow/changes/phase11-gpui-wayland/evidence/settings-onboarding/*.png（26 张浅/深截图）
+    - .specflow/changes/phase11-gpui-wayland/handoffs/implementer-mwear3m5-ni3de.result.yaml
+    - 未改动：根 Cargo.toml、Cargo.lock（无新包、无引用增减）、crates/searchis-core、crates/searchis-platform、src/、src-tauri/
+  test_results:
+    - "cargo test -p searchis-app：98 单元（新增 settings_text 10、shortcuts 4、settings 3、dialogs 文案等）+ manager_library 4 + settings_onboarding 5（真实 core：每个设置项读回、非法值保留原值、向导进度/完成/跳过语义、zip 导出→重置→导入含 Key 冲突取消与覆盖、无效备份不改数据）+ snippet_editing 6 + visual_foundation 3，全部通过；cargo clippy -p searchis-app 对 G6 新代码无警告（仅既有 manager_library 测试与 searchis-core 既有告警）"
+    - "cargo test --workspace：通过（searchis-core 219 passed / 1 ignored、compat 4、searchis-platform 42 + 4 + 1、searchis-app 如上）。首次整体运行 searchis-platform 的 ipc::tests::stale_socket_is_replaced 与 second_instance_forwards_command_and_first_receives_it 失败一次，单独运行与随后连续 3 次整体运行均通过（本 slice 未改动 searchis-platform；疑为这些测试共用进程环境变量/运行时目录的偶发竞态，见 unresolved）"
+    - "cd src-tauri && cargo test：11 passed"
+    - "tools/acceptance/run.sh --ime（release，全部会话，两次：第二次为最终二进制）：453 passed / 1 failed / 2 notes。唯一 FAIL 是 host/ime-data-untouched（真实会话的 fcitx5 在运行期间改写自己的 Rime 用户库，与 G3/G4/G5a/G5b 已记录现象相同）；2 个 NOTE 为 G2 的 KWin 6.8.1 不限制 fake_input 观测。新增会话：settings 63 PASS、settingskga 16 PASS、onboarding 39 PASS；回归：main/ime/kglobalaccel/app/quick/perf/manager/editing 全部通过（含更新后的 app/manager 场景）"
+    - "settings 会话要点：托盘命令 --about/--settings 定位分节；Esc 返回；速查对话框 7 组 39 项；快捷键更换成功与非法值保留原值；开机启动写私有 XDG_CONFIG_HOME 条目并回填；自动粘贴/主题/最大结果数（下一次检索窗口 shown=50、重启后仍 50）/回收站清理；导出目录 portal 目录选择、非目录被拒、恢复默认、键入路径；xdg-open 打开模板目录；敏感确认与取消、SaveFile、导出期间 86 帧持续渲染（4×19 MB 模板）、zip 结构；重置确认与取消、模板清空；无效备份被拒；Key 冲突对话框取消（丢弃暂存、未导入）与覆盖（replaced=1，单事务）；AC-36 往返（含 2 层分组、md/xlsx 模板与回收站中的模板：每条导出记录逐条指纹一致，额外行恰为重置写入的示例；模板文件字节哈希一致）；探针与日志无正文/Key/文件名"
+    - "settingskga 会话要点：真实 KGlobalAccel（私有总线、私有 XDG_CONFIG_HOME）——更换为 Ctrl+Alt+K 后 fake_input 按键送达并打开检索窗口；与另一组件冲突得 SHORTCUT_CONFLICT，保存值与 Alt+O 仍有效；kglobalshortcutsrc 只写在私有目录"
+    - "onboarding 会话要点：全新数据目录默认入口显示向导；6 步每步写 step:N；环境检查实测值与同会话独立测量一致（os-release ID、会话类型、StatusNotifierWatcher、kglobalaccel 服务、fake_input）；创建首条片段；演练错误/正确 Key；SIGKILL 后回到步骤 5；完成与跳过才写完成时间；重启后不再出现；探针无 Key/标题/正文"
+    - "sshots：向导六步、设置各分节、速查对话框，浅/深各 13 张，与 artifacts/phase11/reference/settings-{light,dark}.png 对照：分节结构、卡片、主题选项、危险重置按钮一致（evidence/settings-onboarding/）"
+unresolved_issues:
+  - "pending_human（tasks 7.7，未勾选）：KDE 真实目录/文件对话框（portal 在嵌套会话中由替身代替）、真实开机启动（嵌套会话写的是私有 XDG_CONFIG_HOME）、浅/深实机截图对照。"
+  - "需要人确认的行为选择：（a）向导只在默认入口（ShowManager / 无参启动打开管理窗口）显示；`--background` 开机启动不会弹窗，托盘设置/关于/新建片段等显式入口不被向导拦截；（b）开机启动开关显示 XDG Autostart 实际状态，核心默认 launchAtLogin=true 但首次运行并不自动创建条目，需用户在设置中打开；（c）AC-36 往返中重置写入的示例片段在导入后仍存在（core 导入是合并，不删除现有条目），验收断言为“导出的每条记录都被恢复、额外行恰为示例”，而不是整库哈希相等；（d）Tauri 版在输入框每次按键都提交快捷键，gpui 版改为 Enter/按钮提交（避免每个字符都向 KGlobalAccel 注册）。"
+  - "文案范围：按任务要求只把快捷键速查中的“显示 / 隐蔽”改为“显示 / 隐藏”；敏感片段详情里的按钮“隐蔽”与遮挡面板“已安全隐蔽”（G5b）未改，是否一并统一请人决定。"
+  - "未能在嵌套环境验证的项：导入失败回滚的界面路径（core 只在单元测试里能注入失败；界面文案由 settings_text 单元测试覆盖，core 回滚由 searchis-core 测试覆盖）；fake_input 不可用时向导显示（KWin 6.8.1 不限制，界面文案由 env_rows 单元测试覆盖）；设置/向导输入框的真实输入法组字（组合态判定已接入 composing()，但 ime 会话只覆盖检索窗口与管理窗口表单）；下拉菜单展开时按 Esc 的行为（用 select 焦点判定把 Esc 交给下拉框，菜单展开态未端到端验证）。"
+  - "searchis-platform 的 ipc 单元测试在一次 cargo test --workspace 中偶发失败 2 项（单独与随后整体运行均通过，本 slice 未改该 crate），建议 reviewer 复测并视情况另行处理。"
+  - "host/ime-data-untouched 在 --ime 全量运行中 FAIL：变动的是宿主真实 fcitx5 正在写的 rime_ice.userdb，与 G3～G5b 已记录现象相同，非本 slice 行为。"
+  - "界面差异（与 Tauri 版）：设置视图用 gpui-kit 下拉框，键盘选择用 Enter 展开 + ↑/↓ + Enter；速查由占满右栏的页面改为对话框（任务要求）；备份进度条在总量未知阶段（导入 apply）显示不确定进度；导出文件默认名 searchis-backup-YYYY-MM-DD.zip 用 UTC 日期。"

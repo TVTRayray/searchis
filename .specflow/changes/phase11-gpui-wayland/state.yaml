@@ -1,7 +1,7 @@
 change_id: phase11-gpui-wayland
 state: ready
 created_at: 2026-11-11T03:32:13.145Z
-updated_at: 2026-11-13T01:26:01.474Z
+updated_at: 2026-11-13T03:04:47.603Z
 specs:
   - id: app-architecture
     title: G1 Cargo workspace 与 searchis-core 抽取
@@ -81,18 +81,18 @@ specs:
     qa_report: reviews/reviewer-mwealvpu-0eay8.md
   - id: settings-onboarding
     title: G6 设置视图、备份恢复、快捷键速查与首次向导
-    state: ready
+    state: qa_passed
     depends_on:
       - snippet-editing
     paths:
       - crates/searchis-app/**
       - tools/acceptance/**
       - artifacts/phase11/**
-    qa_attempts: 0
-    qa_report: null
+    qa_attempts: 1
+    qa_report: reviews/reviewer-mwee4m6z-izren.md
   - id: tauri-retirement
     title: G7 下线 Tauri/Node 工具链与发布打包
-    state: todo
+    state: ready
     depends_on:
       - settings-onboarding
     paths:
@@ -379,5 +379,44 @@ history:
   - at: 2026-11-13T01:26:01.474Z
     event: spec_ready
     detail: settings-onboarding
+  - at: 2026-11-13T01:27:11.885Z
+    event: task_dispatched
+    detail: implementer:implementer-mwear3m5-ni3de:settings-onboarding:route=implementer
+  - at: 2026-11-13T01:27:11.889Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-13T02:30:46.599Z
+    event: implementation_completed
+    detail: settings-onboarding
+  - at: 2026-11-13T02:30:47.766Z
+    event: task_dispatched
+    detail: reviewer:reviewer-mwed0vyt-7srjv:settings-onboarding:route=reviewer
+  - at: 2026-11-13T02:30:47.769Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-13T02:55:46.802Z
+    event: repair_dispatched
+    detail: settings-onboarding:attempt-1
+  - at: 2026-11-13T02:56:17.079Z
+    event: task_dispatched
+    detail: implementer:implementer-mwedxnzq-yetqs:settings-onboarding:route=implementer
+  - at: 2026-11-13T02:56:17.082Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-13T03:01:40.579Z
+    event: implementation_completed
+    detail: settings-onboarding
+  - at: 2026-11-13T03:01:41.341Z
+    event: task_dispatched
+    detail: reviewer:reviewer-mwee4m6z-izren:settings-onboarding:route=reviewer
+  - at: 2026-11-13T03:01:41.345Z
+    event: adapter_fallback
+    detail: herdr unavailable outside a Herdr-managed pane; using manual handoff
+  - at: 2026-11-13T03:04:47.602Z
+    event: qa_passed
+    detail: settings-onboarding
+  - at: 2026-11-13T03:04:47.602Z
+    event: spec_ready
+    detail: tauri-retirement
 labels:
   - migration

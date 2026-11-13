@@ -41,6 +41,7 @@ press() {
 last() { last_line app.log "$1"; }
 
 "$SEED" manager >seed.log 2>&1
+"$SEED" onboarded >>seed.log 2>&1
 check manager/seed "manager fixtures written (groups, tags, pinned, sensitive, md template, 2 trashed)" \
   test "$(grep -c SEED_FAILED seed.log)" = 0
 
@@ -163,8 +164,13 @@ k enter
 check manager/new-form-esc "confirming closes the form and returns to the library" \
   wait_count app.log 'manager-route route=library' $((n + 1)) 3
 sleep 0.8
-press "chord ctrl+slash" 'manager-route route=shortcuts'
-check manager/shortcuts "Ctrl+/ opens the shortcut list" wait_for app.log 'manager-route route=shortcuts' 3
+press "chord ctrl+slash" 'dialog kind=shortcuts'
+check manager/shortcuts "Ctrl+/ opens the shortcut dialog (7 groups, 26 manager bindings + quick-search bindings)" \
+  wait_for app.log 'dialog kind=shortcuts groups=7 items=' 3
+sleep 0.5
+k escape
+# gpui's dialog layer restores the previous focus when its exit transition ends (~250 ms).
+sleep 0.8
 k "chord alt+o"
 check manager/alt-o "Alt+O in the manager summons the quick search" \
   wait_for app.log 'quick-search-focused ' 6

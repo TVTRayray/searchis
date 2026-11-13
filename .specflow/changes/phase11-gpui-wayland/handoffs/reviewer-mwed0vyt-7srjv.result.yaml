@@ -1,0 +1,26 @@
+task_id: reviewer-mwed0vyt-7srjv
+lease_id: lease-mwed0vyt-3cuxl
+outcome: completed
+summary: >-
+  G6 settings-onboarding 审查完成，verdict repair（两条低严重度 implementation_defect）：
+  1) 敏感正文文案统一为“隐藏”（人已决定）：detail_text.rs:154/177、detail.rs:219/221、editing.rs:809 仍为“隐蔽”，
+  含 aria_label 与单元测试断言；2) 导出默认文件名 `searchis-backup-YYYY-MM-DD.zip`（UTC）不符合 PRD FR-DAT-01
+  `searchis-backup-YYYYMMDD-HHmmss.zip`（Tauri 版用本地时间）。其余 Spec 场景与契约对等表均有证据且通过。
+  复测：cargo test --workspace 连续 9 次全过、src-tauri 11 passed；ipc 偶发失败 0/49 未复现（测试用独立 tempdir，
+  不共享环境变量，疑为首轮编译后高负载/ /tmp 压力）；嵌套 KWin 会话 onboarding 40、settingskga 17、kglobalaccel 12、
+  settings 64 全部通过（settings 在 /tmp 因 tmpfs 配额不足会 EXPORT_FAILED，改 /dev/shm 通过）；
+  host/ime-data-untouched FAIL 确为宿主常驻 fcitx5（pid 1009）写自己的 rime_ice.userdb/profile。
+  (a)～(d) 行为选择已由人确认，仅记录了与 PRD/Tauri 的事实对照。实机项为 pending_human。
+evidence:
+  changed_files:
+    - .specflow/changes/phase11-gpui-wayland/reviews/reviewer-mwed0vyt-7srjv.md
+    - .specflow/changes/phase11-gpui-wayland/handoffs/reviewer-mwed0vyt-7srjv.result.yaml
+  test_results:
+    - "cargo test --workspace：连续 9 次通过（core 219/1 ignored、platform 42+4+1、app 98+4+5+6+3）；cd src-tauri && cargo test：11 passed"
+    - "cargo test -p searchis-platform --lib ipc：15 次 + 满核 CPU 负载下 25 次全部通过（复现率 0/49）"
+    - "tools/acceptance/run.sh：onboarding 40、settingskga 17、kglobalaccel 12、settings 64（TMPDIR=/dev/shm）全部 PASS；--ime 整体运行除 host/ime-data-untouched 外全部 PASS"
+unresolved_issues:
+  - "pending_human（tasks 7.7）：KDE 真实目录/文件对话框、真实开机启动、浅/深实机截图对照、设置/向导输入框真实输入法组字、全局快捷键实机更换。"
+  - "观察：/tmp tmpfs 被约 70 个遗留 searchis-accept.* 目录占满，导致 settings 会话导出 EXPORT_FAILED；建议人清理。TMPDIR 指到 /home 时嵌套 kwin 启动即 SIGSEGV 且 run.sh 不记 FAIL（可在修复轮或另案补强）。"
+verdict: repair
+category: implementation_defect

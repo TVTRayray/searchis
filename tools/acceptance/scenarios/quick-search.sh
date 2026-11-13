@@ -35,7 +35,7 @@ clip() { timeout 5 wl-paste -n "$@" 2>/dev/null; }
 
 # Fixtures: sample data (G3) + quick-search items; exports go to a private directory.
 mkdir -p fixtures exports stub
-"$SEED" sample >seed.log 2>&1 && "$SEED" quick "$WORK/fixtures" >>seed.log 2>&1 \
+"$SEED" sample >seed.log 2>&1 && "$SEED" onboarded >>seed.log 2>&1 && "$SEED" quick "$WORK/fixtures" >>seed.log 2>&1 \
   && "$SEED" setting exportDir "\"$WORK/exports\"" >>seed.log 2>&1
 check quick/seed "sample + quick-search fixtures written to the private XDG_DATA_HOME ($(tail -1 seed.log))" \
   test "$(grep -c SEED_FAILED seed.log)" = 0

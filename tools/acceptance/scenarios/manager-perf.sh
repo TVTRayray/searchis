@@ -27,6 +27,7 @@ wait_count() {
 }
 
 "$SEED" manager-perf >seed.log 2>&1
+"$SEED" onboarded >>seed.log 2>&1
 check mperf/seed "10,000 snippets and 100 groups written" test "$(grep -c SEED_FAILED seed.log)" = 0
 "$APP" --background >app.log 2>app.err &
 APP_PID=$!

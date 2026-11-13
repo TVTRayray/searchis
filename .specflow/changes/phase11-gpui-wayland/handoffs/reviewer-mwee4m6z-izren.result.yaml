@@ -1,0 +1,20 @@
+task_id: reviewer-mwee4m6z-izren
+lease_id: lease-mwee4m6z-inq5l
+outcome: completed
+summary: >-
+  复审 G6 settings-onboarding（repair #1 之后）：敏感文案已统一为“隐藏”（含 aria_label，grep 无“隐蔽”残留）；导出默认名为本地时间
+  searchis-backup-YYYYMMDD-HHmmss.zip；run.sh 退出（含失败/SIGTERM）清理临时目录，kwin 崩溃/空结果记 FAIL（实测）；
+  修复轮无其他行为变化。cargo test -p searchis-app、workspace、src-tauri 通过；run.sh --only settings 64 passed 0 failed。verdict pass。
+evidence:
+  changed_files:
+    - .specflow/changes/phase11-gpui-wayland/reviews/reviewer-mwee4m6z-izren.md
+    - .specflow/changes/phase11-gpui-wayland/handoffs/reviewer-mwee4m6z-izren.result.yaml
+  test_results:
+    - "cargo test -p searchis-app: 98+4+5+6+3 passed"
+    - "cargo test --workspace: 首次 searchis-platform ipc 1 项偶发失败（platform 未改），ipc 重跑 5/5 通过，workspace 再跑全部通过"
+    - "cd src-tauri && cargo test: 11 passed"
+    - "TMPDIR=/dev/shm/rv-g6-2 tools/acceptance/run.sh --no-build --only settings: 64 passed, 0 failed, 临时目录自动清除；kwin 崩溃场景记 FAIL 退出 1；SIGTERM 后目录清理"
+unresolved_issues:
+  - "platform ipc 测试偶发失败（负载相关，未改 searchis-platform），建议继续观察"
+  - "pending_human：浅/深实机截图、KDE 真实目录/文件对话框、真实开机启动、真实 fcitx5 输入、全局快捷键实机更换（tasks 7.7）"
+verdict: pass

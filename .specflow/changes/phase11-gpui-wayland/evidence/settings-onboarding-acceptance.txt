@@ -1,0 +1,512 @@
+# G6 settings-onboarding acceptance (nested KWin, release build) — 2026-11-13T10:28:49+08:00
+# command: tools/acceptance/run.sh --ime (all sessions, one run; settings / settingskga / onboarding are new in G6;
+#          main / ime / kglobalaccel / app / quick / perf / manager / editing are regressions with the final binary)
+#          tools/acceptance/run.sh --only sshots (SHOTS_DIR=evidence/settings-onboarding): 26 screenshots, light and dark
+# The only FAIL, host/ime-data-untouched, is the real session's own fcitx5 rewriting its Rime LevelDB while the user
+# was typing (same finding as G3/G4/G5a/G5b); the two NOTE lines are the G2 KWin-does-not-gate-fake_input observation.
+
+session main: 9489 ms (kwin exit 0)
+session ime: 39957 ms (kwin exit 0)
+session kglobalaccel: 2349 ms (kwin exit 0)
+session app: 10742 ms (kwin exit 0)
+session quick: 30550 ms (kwin exit 0)
+session perf: 44126 ms (kwin exit 0)
+session manager: 20850 ms (kwin exit 0)
+session editing: 74893 ms (kwin exit 0)
+session settings: 42396 ms (kwin exit 0)
+session settingskga: 9791 ms (kwin exit 0)
+session onboarding: 11795 ms (kwin exit 0)
+===== results
+PASS main/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS main/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS main/isolation-dbus - private D-Bus session bus
+PASS main/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS main/paster-ready - resident fake_input device created and warmed up at start
+PASS capability/"sessionType" - "sessionType":"wayland"
+PASS capability/"layerShell" - "layerShell":true
+PASS capability/"dataControl" - "dataControl":true
+PASS capability/"fakeInput" - "fakeInput":true
+PASS capability/"fakeInputMethod" - "fakeInputMethod":"paster-probe"
+PASS capability/"plasmaVersion" - "plasmaVersion":"6
+PASS capability/kglobalaccel-reported - kglobalaccel is a real boolean (nested KWin runs with --no-global-shortcuts)
+PASS paste/copy - clipboard write confirmed by compositor
+PASS paste/inject - fixed Ctrl+V reported success
+PASS paste/target-value - target input became 'hello1' (got 'hello1')
+PASS formats/copy - set_formats confirmed
+PASS formats/list-text/html - wl-paste --list-types lists text/html
+PASS formats/list-text/plain - wl-paste --list-types lists text/plain
+PASS formats/list-text/plain;charset=utf-8 - wl-paste --list-types lists text/plain;charset=utf-8
+PASS formats/html-bytes - text/html read back byte-identical
+PASS formats/large-12MiB - 12 MiB text/html read back intact in 9 ms
+PASS takeover/owned-before - Searchis owns the selection
+PASS takeover/cancelled - cancelled event released the source
+PASS takeover/new-owner - clipboard now holds the other client's content
+PASS takeover/old-not-served - old text/html no longer offered
+PASS takeover/owned-after - owns_selection() is false
+PASS ipc/socket-mode - socket is 0600
+PASS ipc/forward-toggle - second process forwarded --toggle, exit 0
+PASS ipc/event-toggle - running instance received ToggleSearch
+PASS ipc/no-second-instance - second app refused to start (exit 4)
+PASS ipc/forward-quit - quit forwarded (exit 0)
+PASS ipc/socket-removed - socket removed after quit
+PASS ipc/no-instance - no instance → exit 2 so the caller starts one (exit 2)
+PASS ipc/stale-left - crashed instance left its socket file
+PASS ipc/stale-recovered - new instance cleaned the stale socket and started
+PASS ipc/forward-after-recover - forward after recovery (exit 0)
+PASS ipc/event-after-recover - recovered instance received ShowManager
+NOTE unauthorized/kwin-does-not-gate - KWin 6.8.1 offers fake_input without a .desktop grant (expected platform fact; degrade path covered by paster unit tests)
+PASS unauthorized/caps-data-control - data-control available to the same executable
+PASS unauthorized/copy-first - clipboard written before any injection attempt
+NOTE unauthorized/injection-accepted - ungranted executable: PASTE ok / PASTER_STATUS Ready
+PASS ime/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS ime/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS ime/isolation-dbus - private D-Bus session bus
+PASS ime/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS ime/paster-ready - app created + warmed its fake_input device while the IME was active
+PASS ime/control - IME commits Chinese before the app starts
+PASS ime/warmup-keeps-mode - after app warm-up 'nihao'+space still commits 你好 (got '你好你好')
+PASS ime/qs-open - quick search overlay focused with fcitx5 running
+PASS ime/qs-ime-active - fcitx5/Rime composes in the overlay: 'nihao'+space committed 2 characters
+PASS ime/qs-enter-composing - Enter during composition: no result action, overlay still open
+PASS ime/qs-committed - the input method committed the raw letters into the query (length 5)
+PASS ime/qs-enter-after-commit - the next Enter (no composition) copies the selected snippet
+PASS ime/qs-clipboard - clipboard holds that snippet
+PASS ime/form-title - Rime commits 你好 into the title input (2 characters)
+PASS ime/editor-commit - Rime commits 你好 into the code editor (6 UTF-8 bytes)
+PASS ime/editor-escape-composing - Esc during composition goes to the input method, not to the editor's Tab release
+PASS ime/editor-composition-cancelled - the cancelled composition left the body unchanged (6 bytes)
+PASS ime/negative-control - a bare Shift tap switches to English (got 'nihao '), so the warm-up check is discriminating
+PASS kglobalaccel/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS kglobalaccel/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS kglobalaccel/isolation-dbus - private D-Bus session bus
+PASS kglobalaccel/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS kglobalaccel/register - Alt+O registered via zbus
+PASS kglobalaccel/other-component - another component took Ctrl+Alt+K
+PASS kglobalaccel/conflict - changing to Ctrl+Alt+K → SHORTCUT_CONFLICT
+PASS kglobalaccel/kept - Alt+O still effective after the conflict
+PASS kglobalaccel/key-signal - pressing Alt+O (fake_input keyboard) delivered ToggleSearch
+PASS kglobalaccel/invoke-signal - invokeShortcut delivered ToggleSearch
+PASS kglobalaccel/config-private - shortcut persisted only in the private XDG_CONFIG_HOME
+PASS app/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS app/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS app/isolation-dbus - private D-Bus session bus
+PASS app/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS app/portal-stand-in - portal stand-in owns org.freedesktop.portal.Desktop
+PASS app/seed - sample data written to the private XDG_DATA_HOME
+PASS app/startup - resident process reached ready (--background, no window)
+PASS app/no-window-at-start - --background opens no window
+PASS app/ipc-socket - single-instance socket created (0600)
+PASS app/startup-order - log → core → platform → gpui theme → ready (platform-started before theme before ready)
+PASS app/tray-unavailable-startup - no StatusNotifierWatcher on the bus and the app still started
+PASS app/theme-default - default preference system resolves to botanical-light (nested KWin has no dark portal)
+PASS app/toggle-forward - --toggle forwarded through IPC (exit 0)
+PASS app/toggle-open - quick search layer-shell window opened and rendered its first frame
+PASS app/toggle-close - second --toggle destroys the quick search window
+PASS app/escape-closes - Esc inside the exclusive-keyboard overlay closes it
+PASS app/latency-first - first toggle to first frame 499.3 ms (≤ 500)
+PASS app/latency-samples - 20 subsequent toggles measured (got 20)
+PASS app/latency-data - first=499.3 ms; subsequent (sorted) ms: 29.4 29.5 29.5 29.5 29.6 29.7 30.3 30.5 30.5 30.6 30.9 30.9 31.0 31.0 31.1 31.1 31.1 31.2 33.0 34.7 
+PASS app/latency-p95 - subsequent toggles p95 33.0 ms, max 34.7 ms (p95 ≤ 100)
+PASS app/manager-open - --show-manager opens the manager toplevel
+PASS app/manager-activate - second --show-manager activates the existing window
+PASS app/manager-single - still exactly one manager window created
+PASS app/new-snippet-route - --new-snippet (tray 'new snippet' command) routes the existing manager to the new-snippet form
+PASS app/about-route - --about routes to settings/about
+PASS app/settings-esc-back - Esc in the settings view returns to the library
+PASS app/theme-toggle - left-sidebar theme button switches to ember-dark
+PASS app/theme-persisted - toggle saved theme=dark in settings
+PASS app/manager-close - manager closed through xdg_toplevel.close
+PASS app/alive-after-close - process still running after the manager window closed
+PASS app/toggle-after-close - --toggle still opens the quick search after the manager closed
+PASS app/manager-reopen - --show-manager creates a new manager after the old one was destroyed
+PASS app/quit-forward - --quit forwarded (exit 0)
+PASS app/quit-exit - process exited with status 0 after --quit (got 0)
+PASS app/quit-socket - IPC socket removed on quit
+PASS app/quit-no-instance - --quit with no running instance exits 0 without starting one
+PASS app/first-frame-dark - restart with saved dark: ember-dark applied before the first window
+PASS app/system-first-frame - system preference + dark desktop: manager first frame is ember-dark
+PASS app/system-live-light - desktop switches to light: open windows switch to botanical-light live
+PASS app/system-live-quick-search - quick search opened afterwards uses botanical-light
+PASS app/system-no-window-change - desktop switched while no window was open: next window opens ember-dark
+PASS app/system-cold-start - cold start with dark desktop: manager first frame is ember-dark
+PASS app/db-error-page - manager shows the database error page (DB_OPEN_FAILED)
+PASS app/db-error-quick-search - quick search shows the same error
+PASS app/db-error-alive - process keeps running with the database unavailable
+PASS app/log-no-content - diagnostic log contains no sample text (codes only)
+PASS quick/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS quick/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS quick/isolation-dbus - private D-Bus session bus
+PASS quick/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS quick/seed - sample + quick-search fixtures written to the private XDG_DATA_HOME ()
+PASS quick/startup - resident process ready
+PASS quick/first-character - typing as soon as the overlay has focus: query length 3, nothing lost
+PASS quick/first-character-order - query grew 1 → 2 → 3 (no reset after the window opened)
+PASS quick/escape-closes - Esc destroys the overlay
+PASS quick/escape-returns-focus - focus returned to the previous window: it received only 'z' (got 'z')
+PASS quick/arrow-down - Down moves the selection to index 1
+PASS quick/ctrl-j-k - Down, Ctrl+J, Up, Ctrl+K select 1 → 2 → 1 → 0
+PASS quick/kind-switch - moving over text and file items reports both kinds (footer hints follow the kind)
+PASS quick/enter-copy - Enter on a text snippet: copied (action=copy-text result=copied usage=1 code= ms=1.4)
+PASS quick/enter-closes - window closed after the copy
+PASS quick/enter-clipboard - clipboard holds the snippet text
+PASS quick/enter-counted - usage count +1 (0 → 1)
+PASS quick/ac03-pasted - Ctrl+Enter: result=pasted (action=paste-text result=pasted usage=2 code= ms=251.3)
+PASS quick/ac03-closed-before-paste - overlay destroyed by the paste flow before injecting
+PASS quick/ac03-target - previous window's input received 'hello' (got 'hello')
+PASS quick/ac03-clipboard - clipboard is 'hello'
+PASS quick/ac03-counted-once - usageCount increased by exactly 1 (1 → 2)
+PASS quick/ctrl-digit - Ctrl+1 on a text snippet pastes row 1 (action=paste-text result=pasted usage=3 code= ms=251.4)
+PASS quick/ctrl-digit-target - previous window received 'hello' (got 'hello')
+PASS quick/ac35-copied - autoPaste=false: Ctrl+Enter only copies (action=paste-text result=copied usage=4 code= ms=1.1)
+PASS quick/ac35-notice - notice “自动粘贴已在设置中关闭” shown before closing
+PASS quick/ac35-closes - window closes after the notice
+PASS quick/ac35-no-ctrl-v - no Ctrl+V was sent: previous window stayed empty (got '')
+PASS quick/ac35-counted - copy still counted (3 → 4)
+PASS quick/format-md - Enter on the md template: formatted copy (action=format-copy result=copied usage=1 code= ms=3.7)
+PASS quick/format-md-counted - counted once (0 → 1)
+PASS quick/format-md-text/html - md offers text/html
+PASS quick/format-md-text/plain - md offers text/plain
+PASS quick/format-md-text/plain;charset=utf-8 - md offers text/plain;charset=utf-8
+PASS quick/format-md-html - md text/html is the converted table (contains <table>)
+PASS quick/format-xlsx - Enter on the xlsx template: formatted copy (action=format-copy result=copied usage=1 code= ms=10.6)
+PASS quick/format-xlsx-counted - counted once (0 → 1)
+PASS quick/format-xlsx-XML Spreadsheet - xlsx offers XML Spreadsheet
+PASS quick/format-xlsx-text/html - xlsx offers text/html
+PASS quick/format-xlsx-text/plain - xlsx offers text/plain
+PASS quick/format-xlsx-tsv - xlsx text/plain is the TSV grid
+PASS quick/format-pdf - Enter on the pdf template: formatted copy (action=format-copy result=copied usage=1 code= ms=1.3)
+PASS quick/format-pdf-counted - counted once (0 → 1)
+PASS quick/format-pdf-uri - other file offers text/uri-list
+PASS quick/format-pdf-path - text/uri-list points at the template file
+PASS quick/too-large - xlsx over 50,000 cells: FORMAT_COPY_TOO_LARGE (action=format-copy result=error code=FORMAT_COPY_TOO_LARGE ms=121.4)
+PASS quick/too-large-stays - window stays open with the error
+PASS quick/too-large-not-counted - usage unchanged (0 → 0)
+PASS quick/export - Shift+Enter exports (action=export result=exported counted=true ms=0.9)
+PASS quick/export-stays-open - window stays open showing the path
+PASS quick/export-file - export directory has qxlsx_2026-11-13.xlsx
+PASS quick/export-counted - export counted once (1 → 2)
+PASS quick/export-no-overwrite - second export gets ' (2)' and does not overwrite
+PASS quick/text-no-export-open - Shift+Enter and Ctrl+O do nothing on a text snippet
+PASS quick/open - Ctrl+O opens with the default application (action=open result=opened ms=25.4)
+PASS quick/open-xdg - xdg-open called once with one argument
+PASS quick/open-closes - window closed after opening
+PASS quick/open-not-counted - open is not counted (1 → 1)
+PASS quick/edit - Ctrl+E closes the overlay and asks the manager to edit the item
+PASS quick/empty-state - no results for an unknown query (empty state with the create action)
+PASS quick/empty-no-write - Enter / Ctrl+Enter / Ctrl+1 do nothing without results
+PASS quick/new-from-query - Ctrl+N opens the manager's new-snippet form with the normalized key prefilled
+PASS quick/ac04-degraded - Ctrl+Enter without injector: degraded X11_AUTOMATION_UNAVAILABLE (action=paste-text result=degraded usage=5 code=X11_AUTOMATION_UNAVAILABLE ms=1.5)
+PASS quick/ac04-notice - capability notice shown in the overlay, then it closes
+PASS quick/ac04-clipboard - text written to the clipboard
+PASS quick/ac04-no-ctrl-v - no Ctrl+V sent (previous window empty, got '')
+PASS quick/ac04-counted - usage +1 (4 → 5)
+PASS quick/focus-after-frame-data - toggle→first frame vs toggle→keyboard focus, gap per open (ms): 30.7 13.2 19.4 25.3 16.5 15.8 10.7 10.9 11.7 11.8 11.8 19.8 7.7 17.3 29.1 
+PASS quick/probe-no-content - probe output never contains queries or snippet text
+PASS quick/log-no-content - diagnostic log contains codes only (no query, title or content)
+PASS perf/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS perf/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS perf/isolation-dbus - private D-Bus session bus
+PASS perf/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS perf/seed - 1 MB md and 5,000-cell xlsx fixtures imported
+PASS perf/fixture-sizes - md ≥ 0.99 MB, xlsx 100×50 cells
+PASS perf/startup - resident process ready
+PASS perf/data - host: 7.2.11-arch1-1; 13th Gen Intel(R) Core(TM) i7-1360P; 15.3 GiB RAM
+PASS perf/data - kwin: kwin 6.8.1 (nested --virtual backend); warm process (resident, first open excluded for PERF-01)
+PASS perf/data - PERF-01 (toggle→keyboard focus) samples=100 p95=76.9 p99=87.3 max=92.7 (ms; target p95 ≤ 200, p99 ≤ 350)
+PASS perf/data - PERF-01 (toggle→first frame, reference) p95=46.2 p99=57.8 (ms)
+PASS perf/data - PERF-06 md samples=100 p50=21.6 p95=30.2 max=35.1 (ms; target p95 ≤ 500)
+PASS perf/data - PERF-06 xlsx samples=100 p50=26.0 p95=35.9 max=50.3 (ms; target p95 ≤ 500)
+PASS perf/01-samples - PERF-01 measured 100 warm toggles (≥ 100)
+PASS perf/01-p95 - PERF-01 p95 76.9 ms ≤ 200
+PASS perf/01-p99 - PERF-01 p99 87.3 ms ≤ 350
+PASS perf/06-no-errors - no formatted copy failed (0 errors)
+PASS perf/06-md-samples - PERF-06 md 100 samples
+PASS perf/06-md-p95 - PERF-06 md p95 30.2 ms ≤ 500
+PASS perf/06-xlsx-samples - PERF-06 xlsx 100 samples
+PASS perf/06-xlsx-p95 - PERF-06 xlsx p95 35.9 ms ≤ 500
+PASS manager/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS manager/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS manager/isolation-dbus - private D-Bus session bus
+PASS manager/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS manager/seed - manager fixtures written (groups, tags, pinned, sensitive, md template, 2 trashed)
+PASS manager/startup - resident process ready
+PASS manager/open - manager window opened
+PASS manager/library-loaded - left bar counts: 10 rows, 8 active, 2 trashed, 3 groups, 8 visible
+PASS manager/scan-on-open - template directory scanned when the window opens (no unexpected changes)
+PASS manager/first-selected - first list row selected on load
+PASS manager/key-down - Down moves the selection (cmd=move)
+PASS manager/key-ctrl-jk - Ctrl+J / Ctrl+K move the selection
+PASS manager/search-focus - Ctrl+F focuses the search field
+PASS manager/search-key - search by Key substring: 2 matches
+PASS manager/search-esc-clears - Esc clears the query: back to 8 rows
+PASS manager/search-sensitive-body - body match finds the sensitive snippet (1 row) without showing the body
+PASS manager/view-pinned - Ctrl+2 pinned view: 1 row
+PASS manager/view-recent - Ctrl+3 recent view: 1 used snippet
+PASS manager/type-text - Ctrl+T text filter: 7 text snippets (8 active minus the md template)
+PASS manager/type-file - Ctrl+T file filter: the md template only
+PASS manager/group-filter - stepping to the nested group shows its 2 snippets (group view)
+PASS manager/view-ungrouped - ungrouped view: loose-one, pin-me, pw, weekly template
+PASS manager/view-tag - tag view lists its snippets
+PASS manager/view-trash - Ctrl+4 trash view lists the 2 trashed snippets
+PASS manager/restore - Ctrl+R restores the selected trashed snippet
+PASS manager/restore-reload - library reloaded: 9 active, 1 trashed
+PASS manager/purge-confirm - Delete in trash opens the purge confirmation
+PASS manager/purge-cancel - Esc cancels: nothing purged
+PASS manager/purge-confirmed - Enter confirms: the trashed snippet is permanently deleted
+PASS manager/purge-reload - library reloaded: 9 active, 0 trashed
+PASS manager/move-to-trash - Delete in a normal view moves the selection to the trash
+PASS manager/move-reload - library reloaded: 8 active, 1 trashed
+PASS manager/empty-confirm - Ctrl+Shift+Delete asks to empty the trash, showing the count
+PASS manager/empty-confirmed - Enter confirms: trash emptied
+PASS manager/empty-reload - library reloaded: 0 trashed
+PASS manager/new-form - Ctrl+N opens the new-snippet form on the right
+PASS manager/new-form-focus - focus is in the first input (Key): typing reaches it
+PASS manager/new-form-esc-confirm - Esc on the typed-into form asks before discarding
+PASS manager/new-form-esc - confirming closes the form and returns to the library
+PASS manager/shortcuts - Ctrl+/ opens the shortcut dialog (7 groups, 26 manager bindings + quick-search bindings)
+PASS manager/alt-o - Alt+O in the manager summons the quick search
+PASS manager/alt-o-close - Esc closes the overlay again
+PASS manager/edit-request - Ctrl+E from the quick search: manager receives the edit request and selects the item
+PASS manager/edit-request-kind - request kind=edit
+PASS manager/quit - clean quit (exit status 0)
+PASS manager/probe-no-content - probe output carries no body, title, key, group or tag text
+PASS manager/log-no-content - diagnostic log carries codes only
+PASS manager/stderr-clean - no panics or errors on stderr
+PASS editing/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS editing/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS editing/isolation-dbus - private D-Bus session bus
+PASS editing/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS editing/seed - fixtures written (eol samples, ngxr bash, cfg ini, sensitive pw, 100 KB big, groups, md templates)
+PASS editing/startup - resident process ready
+PASS editing/library - library loaded: 13 rows, 4 groups
+PASS editing/bash-highlight - ngxr opens with bash tree-sitter highlighting (AC-23)
+PASS editing/ini-plain - cfg (ini) opens as plain text: no grammar, bytes loaded as-is
+PASS editing/ini-roundtrip - ini body is byte-identical inside the editor
+PASS editing/eol-editor-roundtrip - all 6 non-empty editor-check samples load into the editor byte-identically
+PASS editing/eol-saved - 6 unchanged saves succeed and send the same bytes
+PASS editing/eol-db-bytes - database bytes unchanged after saving (CRLF, CR, mixed, tab, blank lines, trailing spaces)
+PASS editing/crlf-clipboard - CRLF body copied byte-for-byte (manager copy -> nested clipboard)
+PASS editing/crlf-enter-saved - saving a pure-CRLF body after Enter stores 25 bytes (the new line ending as CRLF)
+PASS editing/crlf-enter-clean - after saving, leaving the form asks nothing (editor bytes match the normalized baseline)
+PASS editing/crlf-enter-bytes - stored body is pure CRLF after Enter (copy read back byte-for-byte)
+PASS editing/enter-focus-key - Enter on the selection moves focus into the form (Key)
+PASS editing/tab-title - Tab: Key -> title
+PASS editing/tab-editor - Tab: title -> body editor
+PASS editing/type-editor - typing in the editor changes the body (45 -> 46 bytes) and marks the form dirty
+PASS editing/undo - Ctrl+Z undoes the edit; back to the saved value (not dirty)
+PASS editing/tab-indent - Tab inside the editor indents by two spaces (45 -> 47 bytes) instead of leaving it
+PASS editing/paste - Ctrl+V pastes into the editor (45 -> 51 bytes)
+PASS editing/undo-paste - paste undone
+PASS editing/esc-tab-leaves - Esc then Tab moves focus out of the editor (CodeMirror semantics)
+PASS editing/unsaved-confirm - moving away from a dirty form asks first
+PASS editing/unsaved-keep - Esc keeps editing: the form and its changes stay
+PASS editing/unsaved-discard - Enter discards and moves on (another item's detail loads)
+PASS editing/unsaved-db - discarded changes never reached the database
+PASS editing/revision-conflict - saving a stale revision is refused with REVISION_CONFLICT
+PASS editing/revision-db - the database keeps the other writer's version
+PASS editing/revision-form-kept - the form keeps the user's changes (still dirty, nothing reset)
+PASS editing/create-validation - empty body is rejected (VALIDATION_FAILED shown at the body field)
+PASS editing/create-ok - new snippet saved (title falls back to the Key)
+PASS editing/create-db - database has the new body (11 bytes, plain)
+PASS editing/create-key-conflict - duplicate Key is refused with KEY_CONFLICT; the form stays
+PASS editing/new-form-discard - Esc on a dirty new form confirms, then returns to the library
+PASS editing/sensitive-not-loaded - sensitive snippet opens masked: the editor holds 0 bytes
+PASS editing/sensitive-save-masked - saving without revealing keeps the body byte-identical
+PASS editing/sensitive-reveal - Ctrl+Shift+H reveals: body loaded into the editor byte-identically
+PASS editing/sensitive-hide - Ctrl+Shift+H hides it again
+PASS editing/big-load - a 102,399-byte body loads into the editor byte-identically
+PASS editing/big-save - exactly 100 KB saves
+PASS editing/big-limit - one byte over 100 KB is refused (VALIDATION_FAILED at the body)
+PASS editing/big-clean - back at the saved 100 KB value: not dirty
+PASS editing/language-switch - choosing TOML in the language select switches the editor to tree-sitter highlighting
+PASS editing/language-saved - language saved; body bytes unchanged
+PASS editing/file-detail - md template opens the file detail
+PASS editing/file-open - Ctrl+O hands the file to xdg-open (argument array, stand-in records it)
+PASS editing/open-with-list - Ctrl+Shift+O lists .desktop candidates for text/markdown (stand-in app first, none remembered)
+PASS editing/open-with-keys - Up / Down move between candidates inside the dialog
+PASS editing/open-with-launch - choosing the stand-in app launches it with the file
+PASS editing/open-with-remembered - the choice is remembered per extension
+PASS editing/file-export - Ctrl+Shift+E exports a copy into the export directory
+PASS editing/file-format-copy - Ctrl+Shift+C formatted copy owns the nested clipboard with HTML + plain text
+PASS editing/file-name-live - typing the title updates the shown file name live (dirty form)
+PASS editing/file-rename-dedupe - saving a duplicate title renames the file with the ' (2)' suffix
+PASS editing/group-view - group view 报表 shows its 3 templates
+PASS editing/import-portal - Ctrl+I asks the FileChooser portal for multiple files
+PASS editing/import-created - both picked files imported into the current group, auto-generated Keys, marked auto-imported
+PASS editing/import-selected - the first imported template is selected afterwards
+PASS editing/import-cancel - cancelling the picker imports nothing
+PASS editing/drop-received - dropping the file on the manager window delivers one external path (attempt 1)
+PASS editing/drop-imported - the dropped 周报.xlsx is copied into 报表, listed, with an auto-generated Key marked auto-imported
+PASS editing/blank-md - new blank md: title becomes the file name, Key suggested from the title
+PASS editing/blank-md-db - Key 'notes' was suggested from the title
+PASS editing/blank-xlsx - new blank xlsx created in the group
+PASS editing/blank-key-conflict - a duplicate Key keeps the dialog open with KEY_CONFLICT
+PASS editing/group-new-focus - the new-group dialog focuses its name field
+PASS editing/dialog-focus-cycle - Tab cycles through the dialog's controls and back to the name field (5 presses; focus trapped)
+PASS editing/group-create - group created
+PASS editing/group-duplicate - a sibling with the same name is refused in place (GROUP_NAME_CONFLICT); the dialog stays
+PASS editing/group-esc - Esc closes the dialog without changes
+PASS editing/group-delete-preview - deleting 运维 previews 3 items and 1 child group
+PASS editing/group-delete - confirmed: one transaction moves 3 items and 1 group up
+PASS editing/group-delete-suffix - the moved child got the ' (2)' suffix next to the existing top-level nginx
+PASS editing/group-rename - F2 renames the current group
+PASS editing/probe-no-content - probe output carries no bodies, titles, keys or file names
+PASS editing/log-no-content - diagnostic log carries operation codes only
+PASS editing/stderr-clean - no panics or errors on stderr
+PASS editing/quit - clean quit (exit status 0)
+PASS settings/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS settings/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS settings/isolation-dbus - private D-Bus session bus
+PASS settings/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS settings/seed - fixtures written
+PASS settings/startup - resident process ready
+PASS settings/about-route - --about (tray 'About') opens the settings view at the about section
+PASS settings/about-section - the about section is the active section
+PASS settings/seed-trash - a template was moved to the trash for the round trip
+PASS settings/settings-route - --settings (tray 'Settings') returns to the first section
+PASS settings/shortcut-initial - global shortcut is the default Alt+O
+PASS settings/shortcut-change - a valid shortcut registers with KGlobalAccel and is saved
+PASS settings/shortcut-failure-code - an invalid shortcut is refused with an error code
+PASS settings/shortcut-failure-kept - the saved shortcut is still Ctrl+Alt+K after the refused change
+PASS settings/autostart-initial - no autostart file yet: actual state is disabled
+PASS settings/autostart-on - switch on writes the entry in the private XDG_CONFIG_HOME with --background
+PASS settings/autostart-setting - launchAtLogin follows the actual state
+PASS settings/autostart-off - switch off disables the entry (never touches the real autostart directory)
+PASS settings/autostart-setting-off - launchAtLogin false after switching off
+PASS settings/auto-paste-off - auto paste switched off and saved
+PASS settings/auto-paste-on - auto paste switched on and saved
+PASS settings/theme-dark - dark card applies 'ember-dark' immediately
+PASS settings/theme-dark-saved - theme dark saved
+PASS settings/theme-light-saved - light card applies 'botanical-light' and saves
+PASS settings/theme-system-saved - follow-system card saves theme=system
+PASS settings/shortcut-dialog - Ctrl+/ opens the shortcut dialog inside the settings view
+PASS settings/esc-back - Esc (no dialog open) returns from settings to the library
+PASS settings/export-dir-portal - the directory portal is asked for a directory (not a file)
+PASS settings/export-dir-saved - picked directory validated and saved
+PASS settings/export-dir-invalid - a file instead of a directory is refused (setting unchanged)
+PASS settings/export-dir-default - restore default clears the custom directory
+PASS settings/export-dir-typed - a typed directory is applied with Enter
+PASS settings/templates-open - the templates directory is opened with the system opener
+PASS settings/max-results-saved - max results 20 → 50 saved
+PASS settings/max-results-effect - the next quick search shows at most 50 of the 60+ items
+PASS settings/trash-days-saved - trash auto purge 关闭 → 7 days saved
+PASS settings/max-results-restart - after a restart the quick search still shows 50 results
+PASS settings/export-sensitive-dialog - a library with a sensitive snippet asks for confirmation first
+PASS settings/export-sensitive-cancel - cancelling the confirmation never reaches the save dialog
+PASS settings/export-save-dialog - after confirming, the save dialog (portal SaveFile) is asked
+PASS settings/export-done - export finished in the background (done, ok)
+PASS settings/export-zip-layout - the zip holds backup.json, the xlsx / md templates and all four large files (one of them trashed)
+PASS settings/export-ui-alive - the window kept rendering while exporting (86 frames during the busy state)
+PASS settings/export-no-overwrite-hint - the export never overwrites: a.zip exists once and no .part file is left behind
+PASS settings/fingerprint-a - fingerprint of the first export computed
+PASS settings/reset-cancel - Esc on the confirmation resets nothing
+PASS settings/reset-done - confirmed reset finished (examples written)
+PASS settings/reset-templates-cleared - reset removed the template files (large-*.bin gone)
+PASS settings/reset-reload - the library reloads with the example data only
+PASS settings/import-invalid - a non-backup file is refused by validation (no change)
+PASS settings/import-preview - validation + preview of the zip: new / update / conflict counts (1 Key conflict)
+PASS settings/import-conflict-dialog - the Key-conflict choice dialog (G5b component) opens for the colliding key
+PASS settings/import-cancel - Esc cancels: the staged import is discarded
+PASS settings/import-cancel-nothing - nothing from the backup was imported (many-001 is still absent)
+PASS settings/import-done - overwrite chosen: committed in one transaction, the conflicting local record replaced (done, replaced=1)
+PASS settings/import-restored - many-001 from the backup is back
+PASS settings/ac36-snippets - export → reset → import: every exported snippet (groups, text, md / xlsx / trashed templates) is restored identically (AC-36)
+PASS settings/ac36-extra - the only additional rows are the 3 example snippets the reset wrote (import merges, never deletes)
+PASS settings/ac36-files - template file bytes identical after the round trip (AC-36)
+PASS settings/ac36-files-restored - the large templates are back in the private templates directory (three live, one in .trash)
+PASS settings/privacy-probe - probe log has no snippet bodies, keys or file names
+PASS settings/privacy-log - diagnostic logs have no snippet bodies, keys or file names
+PASS settings/stderr-clean - the application wrote no panic or error to stderr
+PASS settings-shortcut/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS settings-shortcut/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS settings-shortcut/isolation-dbus - private D-Bus session bus
+PASS settings-shortcut/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS settings-shortcut/holder - another component holds Ctrl+Alt+J
+PASS settings-shortcut/startup - resident process ready
+PASS settings-shortcut/registered - Alt+O registered through KGlobalAccel at startup
+PASS settings-shortcut/alt-o-opens - Alt+O (fake_input keyboard) opens the quick search
+PASS settings-shortcut/conflict - taking a combination held by another component is refused (SHORTCUT_CONFLICT)
+PASS settings-shortcut/conflict-kept - the saved shortcut is still Alt+O
+PASS settings-shortcut/old-still-works - Alt+O still opens the quick search after the failed change
+PASS settings-shortcut/change - Ctrl+Alt+K registered and saved
+PASS settings-shortcut/change-saved - the new shortcut is stored in the settings
+PASS settings-shortcut/new-works - the new Ctrl+Alt+K opens the quick search
+PASS settings-shortcut/old-gone - KGlobalAccel's record holds Ctrl+Alt+K for toggle_picker and no longer Alt+O
+PASS settings-shortcut/config-private - shortcut persisted only in the private XDG_CONFIG_HOME
+PASS onboarding/isolation-wayland - WAYLAND_DISPLAY is the nested socket
+PASS onboarding/isolation-runtime - XDG_RUNTIME_DIR is private and has no other compositor socket
+PASS onboarding/isolation-dbus - private D-Bus session bus
+PASS onboarding/isolation-xdg - private XDG_CONFIG_HOME / XDG_DATA_HOME
+PASS onboarding/startup - resident process ready
+PASS onboarding/route - the default manager entry shows the wizard while onboarding is incomplete
+PASS onboarding/step1 - wizard starts at step 1
+PASS onboarding/not-completed - nothing is written as completed yet
+PASS onboarding/step2 - step 2 (global shortcut) reached
+PASS onboarding/progress-saved - the step is written as a pending 'step:2' (not as completed)
+PASS onboarding/shortcut-invalid - an invalid shortcut is refused and the old one is kept
+PASS onboarding/shortcut-change - a valid shortcut is registered and saved
+PASS onboarding/previous - 上一步 returns to step 1
+PASS onboarding/step3 - step 3 (environment check) reached
+PASS onboarding/env-measured - the platform layer reported its measurements
+PASS onboarding/env-distro - distribution id equals /etc/os-release (arch)
+PASS onboarding/env-session - session type equals the nested session (wayland)
+PASS onboarding/env-tray - tray availability equals the D-Bus StatusNotifierWatcher presence (false)
+PASS onboarding/env-kglobalaccel - KGlobalAccel availability equals the D-Bus service presence (true)
+PASS onboarding/env-fake-input - fake_input is reported from the live injection device (the driver keyboard works here)
+PASS onboarding/env-baseline - baseline verdict is consistent with the measurements
+PASS onboarding/step4 - step 4 (first snippet) reached
+PASS onboarding/create - the first snippet was created (core create, ok)
+PASS onboarding/created-in-db - the demo snippet exists in the database
+PASS onboarding/drill-miss - a wrong key does not succeed
+PASS onboarding/drill-hit - typing the created key and Enter succeeds
+PASS onboarding/progress-step5 - progress 'step:5' is stored
+PASS onboarding/resume - after a crash the wizard resumes at the last step (5)
+PASS onboarding/resume-not-complete - a crash did not mark the wizard as completed
+PASS onboarding/step6 - step 6 (done) reached
+PASS onboarding/finish - completing step 6 writes the completion state
+PASS onboarding/library - after finishing the manager shows the library
+PASS onboarding/completed-stored - onboardingCompletedAt is a timestamp, not a step marker
+PASS onboarding/no-repeat - a restart after completion opens the library, not the wizard
+PASS onboarding/no-repeat-step - no wizard step was shown again
+PASS onboarding/skip-resume - a pending 'step:2' resumes at step 2
+PASS onboarding/skip - 跳过向导 writes the completion state
+PASS onboarding/skip-stored - completed state is a timestamp after skipping
+PASS onboarding/privacy-probe - probe log has no key, title or body of the demo snippet
+FAIL host/ime-data-untouched - user fcitx5/Rime files changed during the run: /home/ray/.config/fcitx5 /home/ray/.config/fcitx5/conf /home/ray/.config/fcitx5/conf/notifications.conf /home/ray/.config/fcitx5/profile /home/ray/.local/share/fcitx5/rime /home/ray/.local/share/fcitx5/rime/rime_ice.userdb /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/010289.log /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/010293.ldb /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/010294.log /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/010295.ldb /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/CURRENT /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/LOG /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/LOG.old /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/MANIFEST-010287 /home/ray/.local/share/fcitx5/rime/rime_ice.userdb/MANIFEST-010292 /home/ray/.local/share/fcitx5/rime/sync/da436287-a316-4a70-823f-dc256181d456/rime_ice.userdb.txt 
+===== summary: 453 passed, 1 failed, 2 notes, total 297136 ms
+
+######## 对等映射表（contracts/36-settings-onboarding.md）→ 证据
+settings-backup / 设置视图 S1 八个分节（返回片段 + 七分节）
+    -> settings/about-route、about-section、settings-route（托盘命令 --about / --settings 定位分节）；
+       settings-shots 全部分节截图（evidence/settings-onboarding/settings-*-{light,dark}.png）；
+       settings_text / settings 单元测试（分节序号、选项集合）
+settings-backup / 全部设置项读写并即时生效
+    -> 全局快捷键：settings/shortcut-change、shortcut-failure-*（非法值保留原值）、settingskga/*（真实 KGlobalAccel：更换、冲突保留、按键送达）
+       开机启动：settings/autostart-*（私有 XDG_CONFIG_HOME 的真实条目与回填）
+       自动粘贴：settings/auto-paste-*；主题：settings/theme-*（三个展示名，即时生效并保存）
+       最大结果数：settings/max-results-saved、max-results-effect、max-results-restart；回收站自动清理：settings/trash-days-saved
+       导出目录：settings/export-dir-*；tests/settings_onboarding.rs every_setting_reads_back_after_writing / invalid_values_*
+settings-backup / 文件与导出设置（导出目录选择、恢复默认、校验；模板目录只读路径与打开；明文说明）
+    -> settings/export-dir-portal（门户目录选择）、export-dir-invalid、export-dir-default、export-dir-typed、templates-open（xdg-open 参数数组）；
+       明文说明见 settings-files-*.png
+settings-backup / zip 备份导出（敏感确认、估算大小、进度）
+    -> settings/export-sensitive-dialog、export-sensitive-cancel、export-save-dialog、export-done、export-zip-layout、export-ui-alive（进度期间界面持续渲染）
+settings-backup / zip 备份导入与校验（预览、冲突选择、进度、失败回滚提示）
+    -> settings/import-invalid、import-preview、import-conflict-dialog、import-cancel、import-cancel-nothing、import-done、import-restored；
+       失败回滚文案 settings_text::import_failed_text 单元测试；core 注入失败回滚见 searchis-core 测试
+settings-backup / 重置示例数据清理模板
+    -> settings/reset-cancel、reset-done、reset-templates-cleared、reset-reload
+settings-backup / 备份日志隐私
+    -> settings/privacy-probe、privacy-log、stderr-clean、onboarding/privacy-probe
+settings-backup / 关于并入设置（v0.5）
+    -> settings-about-*.png；about 分节版本取 CARGO_PKG_VERSION，说明文案为 Arch Linux / KDE Plasma 6 / Wayland
+visual-foundation / 主题展示名“浅色 植物 / 深色 暖炭 / 跟随系统”
+    -> settings_text::theme_label 单元测试；settings-appearance-*.png
+快捷键速查（对话框按类型分组，内容与实际绑定一致，Esc 关闭，“显示 / 隐藏”）
+    -> manager/shortcuts、settings/shortcut-dialog；shortcuts.rs 单元测试（SHORTCUTS 每项恰好属于一组、检索窗口键位与 command_for 一致、文案不含“隐蔽”）
+PRD FR-ONB-01～03 / AC-15 / 向导六步
+    -> onboarding/*（6 步、环境检查实测值与同会话独立测量一致、创建首条片段、检索演练、SIGKILL 后续接、完成与跳过才写完成状态）；
+       tests/settings_onboarding.rs wizard_progress_*；settings_text 环境检查单元测试（fake_input 不可用时显示“自动粘贴将退化为仅复制”，不显示固定“可用”）
+PRD AC-36 zip 备份往返
+    -> settings/ac36-snippets、ac36-extra、ac36-files、ac36-files-restored（含 2 层分组、md / xlsx 模板、回收站中的模板；导出前后逐条指纹与模板字节哈希一致）；
+       tests/settings_onboarding.rs zip_backup_round_trip_*

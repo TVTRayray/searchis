@@ -454,6 +454,11 @@ pub fn show_manager_request(request: ManagerRequest, cx: &mut App) {
 /// 管理窗口左栏底部“切换主题”：浅/深互换，立即应用并保存到设置。
 pub fn toggle_theme(cx: &mut App) {
     let next = theme::toggled(cx.global::<AppTheme>().palette);
+    set_theme(next, cx);
+}
+
+/// 设置视图“外观主题”与左栏切换共用：立即应用主题并保存到设置（失败只记录错误码）。
+pub fn set_theme(next: ThemePreference, cx: &mut App) {
     theme::apply_theme(cx, next);
     probe::emit("theme", &[("palette", &palette_name(cx))]);
     let core = &cx.global::<Shell>().core;

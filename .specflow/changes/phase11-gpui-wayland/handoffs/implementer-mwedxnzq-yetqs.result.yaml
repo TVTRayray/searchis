@@ -1,0 +1,27 @@
+task_id: implementer-mwedxnzq-yetqs
+lease_id: lease-mwedxnzq-p3kmo
+outcome: completed
+summary: |
+  Repair #1. (1) 敏感正文文案统一为“隐藏”（detail.rs aria_label/面板、detail_text.rs 按钮/面板、editing.rs 注释），
+  shortcuts.rs 单元测试扩展为扫描 detail/detail_text/editing 源码不含“隐蔽”。
+  (2) 备份默认文件名改为本地时间 searchis-backup-YYYYMMDD-HHmmss.zip（chrono::Local，searchis-app 新增 chrono 依赖，已在 workspace lock 中），单元测试更新。
+  (3) tools/acceptance/run.sh：EXIT/INT/TERM trap 总是删除自己的 searchis-accept.* 工作目录（失败也删），--keep-tmp（别名 --keep）保留；
+  会话 kwin 被信号杀死或无 PASS/FAIL 结果时记 FAIL。README 同步。未删除 /tmp 里的历史遗留目录。
+evidence:
+  changed_files:
+    - crates/searchis-app/Cargo.toml
+    - crates/searchis-app/src/windows/manager/detail.rs
+    - crates/searchis-app/src/windows/manager/detail_text.rs
+    - crates/searchis-app/src/windows/manager/editing.rs
+    - crates/searchis-app/src/windows/manager/shortcuts.rs
+    - crates/searchis-app/src/windows/manager/settings_text.rs
+    - crates/searchis-app/src/windows/manager/settings/backup.rs
+    - tools/acceptance/run.sh
+    - tools/acceptance/README.md
+  test_results:
+    - "cargo test --workspace: app 98+4+5+6+3, core 219 passed/1 ignored 全过；platform ipc 2 项在首次全量运行时偶发失败（已知偶发，见 QA 报告），单独重跑 cargo test -p searchis-platform 全过"
+    - "cd src-tauri && cargo test: 11 passed"
+    - "run.sh --only settings 64 passed 0 failed；editing 82 passed + 1 FAIL host/ime-data-untouched（宿主 fcitx5 自身写 rime userdb，已知非本 slice）；manager（49）、onboarding（40）0 failed；均 TMPDIR=/dev/shm 子目录，运行后工作目录已自动清除"
+unresolved_issues:
+  - "platform ipc 测试偶发失败（负载相关，未改 searchis-platform）；host/ime-data-untouched 受宿主 fcitx5 影响偶发 FAIL"
+  - "/tmp 下 70 个历史 searchis-accept.* 目录仍在，待人决定删除"

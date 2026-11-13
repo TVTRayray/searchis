@@ -806,7 +806,7 @@ impl ManagerWindow {
 
     // ------------------------------------------------------------------ 敏感正文
 
-    /// “显示明文” / “隐蔽”。第一次展示时才把正文载入编辑器。
+    /// “显示明文” / “隐藏”。第一次展示时才把正文载入编辑器。
     pub(super) fn toggle_reveal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Detail::Text(form)) = self.detail.as_mut() else {
             return;

@@ -8,7 +8,11 @@
 //!
 //! G5b：另实现 `org.freedesktop.portal.FileChooser.OpenFile`（xdg-desktop-portal 的文件选择替身）。
 //! 环境变量 `PORTAL_PICK_LIST` 指向一个文本文件，每行一个绝对路径，作为“用户选中的文件”返回；
-//! 文件为空或不存在时按“用户取消”应答。每次请求打印 `PORTAL_PICK n=<条数> multiple=<bool>`。
+//! 文件为空或不存在时按“用户取消”应答。每次请求打印 `PORTAL_PICK n=<条数> multiple=<bool> directory=<bool>`
+//! （`directory=true` 时同一份列表作为选中的目录返回）。
+//!
+//! G6：另实现 `SaveFile`。环境变量 `PORTAL_SAVE_LIST` 指向一个文本文件，第一行是“用户选择的保存路径”；
+//! 文件为空或不存在时按取消应答。每次请求打印 `PORTAL_SAVE n=<0|1>`。
 
 use std::collections::HashMap;
 use std::io::BufRead as _;
@@ -82,6 +86,7 @@ impl Settings {
 /// 文件选择替身。
 struct FileChooser {
     list: Option<std::path::PathBuf>,
+    save: Option<std::path::PathBuf>,
 }
 
 #[zbus::interface(name = "org.freedesktop.portal.FileChooser")]
@@ -101,6 +106,7 @@ impl FileChooser {
             .and_then(|v| String::try_from(v.try_clone().ok()?).ok())
             .unwrap_or_else(|| "t".into());
         let multiple = options.get("multiple").and_then(|v| bool::try_from(v).ok()).unwrap_or(false);
+        let directory = options.get("directory").and_then(|v| bool::try_from(v).ok()).unwrap_or(false);
         let path = format!(
             "/org/freedesktop/portal/desktop/request/{}/{token}",
             sender.trim_start_matches(':').replace('.', "_")
@@ -115,10 +121,58 @@ impl FileChooser {
             .filter(|l| !l.is_empty())
             .map(|l| format!("file://{l}"))
             .collect();
-        println!("PORTAL_PICK n={} multiple={multiple}", uris.len());
+        println!("PORTAL_PICK n={} multiple={multiple} directory={directory}", uris.len());
         let conn = conn.clone();
         let reply_path = path.clone();
         // 应答在方法返回之后发出（ashpd 先订阅 Response 再调用 OpenFile）。
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let code: u32 = if uris.is_empty() { 1 } else { 0 };
+            let mut results: HashMap<&str, Value<'_>> = HashMap::new();
+            results.insert("uris", Value::from(uris));
+            let _ = zbus::block_on(conn.emit_signal(
+                Some(sender.as_str()),
+                reply_path.as_str(),
+                "org.freedesktop.portal.Request",
+                "Response",
+                &(code, results),
+            ));
+        });
+        zbus::zvariant::OwnedObjectPath::try_from(path).map_err(|e| zbus::fdo::Error::Failed(e.to_string()))
+    }
+
+    #[zbus(name = "SaveFile")]
+    fn save_file(
+        &self,
+        #[zbus(header)] header: zbus::message::Header<'_>,
+        #[zbus(connection)] conn: &zbus::Connection,
+        _parent_window: String,
+        _title: String,
+        options: HashMap<String, OwnedValue>,
+    ) -> zbus::fdo::Result<zbus::zvariant::OwnedObjectPath> {
+        let sender = header.sender().map(|s| s.to_string()).unwrap_or_default();
+        let token = options
+            .get("handle_token")
+            .and_then(|v| String::try_from(v.try_clone().ok()?).ok())
+            .unwrap_or_else(|| "t".into());
+        let path = format!(
+            "/org/freedesktop/portal/desktop/request/{}/{token}",
+            sender.trim_start_matches(':').replace('.', "_")
+        );
+        let uris: Vec<String> = self
+            .save
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .unwrap_or_default()
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .take(1)
+            .map(|l| format!("file://{l}"))
+            .collect();
+        println!("PORTAL_SAVE n={}", uris.len());
+        let conn = conn.clone();
+        let reply_path = path.clone();
         std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(200));
             let code: u32 = if uris.is_empty() { 1 } else { 0 };
@@ -146,7 +200,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(Mutex::new(initial));
     let conn = zbus::blocking::connection::Builder::session()?
         .serve_at(PATH, Settings { scheme: Arc::clone(&state) })?
-        .serve_at(PATH, FileChooser { list: std::env::var_os("PORTAL_PICK_LIST").map(Into::into) })?
+        .serve_at(PATH, FileChooser {
+            list: std::env::var_os("PORTAL_PICK_LIST").map(Into::into),
+            save: std::env::var_os("PORTAL_SAVE_LIST").map(Into::into),
+        })?
         .name("org.freedesktop.portal.Desktop")?
         .build()?;
     println!("PORTAL_READY");
