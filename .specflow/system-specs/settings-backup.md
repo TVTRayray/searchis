@@ -30,12 +30,12 @@
 
 ### Requirement: 关于并入设置
 
-“关于”必须（MUST）成为设置视图的一个分节，内容与原 AboutModal 一致；AboutModal 删除且零引用；KDE Global Menu“关于”打开该分节，命令 ID 不变。
+“关于”必须（MUST）成为设置视图的一个分节，内容与 Tauri 版 AboutModal 一致（应用名、版本、数据与日志目录说明、许可信息）；不存在独立的关于对话框；系统托盘菜单的“关于”打开管理窗口的设置视图并定位到该分节。
 
-#### Scenario: 从全局菜单打开关于
+#### Scenario: 从托盘菜单打开关于
 
-- **GIVEN** KDE Global Menu 可用
-- **WHEN** 用户点击菜单中的“关于”
+- **GIVEN** 系统托盘可用
+- **WHEN** 用户点击 Searchis 托盘菜单中的“关于”
 - **THEN** 管理窗口打开设置视图并定位到“关于”分节
 
 ### Requirement: zip 备份导出

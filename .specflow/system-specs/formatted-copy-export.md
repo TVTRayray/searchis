@@ -38,16 +38,6 @@
 - **WHEN** 用户在快搜窗口对文本片段按 Ctrl+Enter
 - **THEN** 只写入剪贴板，不发送 `Ctrl+V`，窗口关闭并提示自动粘贴已关闭
 
-### Requirement: Searchis 持有 X11 剪贴板选区
-
-带格式复制必须（MUST）由 Searchis 持有 X11 CLIPBOARD 选区：确认成为所有者后才返回成功；响应 `TARGETS`、`TIMESTAMP` 与各数据格式；超过最大请求尺寸时使用 INCR；收到 `SelectionClear` 后释放数据。无 X11 连接时 `FORMAT_COPY_FAILED`。文本片段的现有剪贴板路径不变。Searchis 退出后富文本丢失属已接受限制。
-
-#### Scenario: 其他程序接管剪贴板
-
-- **GIVEN** Searchis 正持有带格式复制的数据
-- **WHEN** 其他程序写入剪贴板
-- **THEN** Searchis 收到 SelectionClear 并释放数据
-
 ### Requirement: Markdown 带格式复制
 
 md 模板必须（MUST）提供 `text/html`（pulldown-cmark，支持 GFM 表格、任务列表、删除线；原始 HTML 转义；链接只保留 http、https、mailto、相对路径）与 `text/plain`（文件原文）。HTML 只进入剪贴板，不在界面渲染。
@@ -103,3 +93,19 @@ Shift+Enter 必须（MUST）把文件导出到 `exportDir`（为空时依次回�
 - **GIVEN** 导出目录不可写
 - **WHEN** 用户导出任意文件模板
 - **THEN** 显示 `EXPORT_FILE_FAILED`，导出目录中没有残留临时文件，使用次数不变
+
+### Requirement: Searchis 持有 Wayland 剪贴板
+
+带格式复制必须（MUST）由 Searchis 通过 `ext_data_control_v1` 持有剪贴板：一次提供该文件类型的全部 MIME 格式（Markdown：`text/html` 与纯文本；xlsx：`XML Spreadsheet`、`text/html` 与 TSV 纯文本；其他文件：`text/uri-list`、`x-special/gnome-copied-files` 与纯文本）；在合成器确认选区后才返回成功；按请求的 MIME 类型经管道提供数据，不受单次传输大小限制；被其他程序接管后释放数据。协议不可用或写入失败时返回 `FORMAT_COPY_FAILED` 且不计数。文本片段的复制同样经该持有者写入纯文本格式。Searchis 退出后富文本丢失属已接受限制。
+
+#### Scenario: 其他程序接管剪贴板
+
+- **GIVEN** Searchis 正持有带格式复制的数据
+- **WHEN** 其他程序写入剪贴板
+- **THEN** Searchis 收到取消事件并释放数据
+
+#### Scenario: xlsx 格式集合
+
+- **GIVEN** 一个 5,000 单元格以内的 xlsx 模板
+- **WHEN** 用户在检索窗口对它按 Enter
+- **THEN** 另一客户端可列出 `XML Spreadsheet`、`text/html` 与纯文本格式，且使用次数增加 1

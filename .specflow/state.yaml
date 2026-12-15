@@ -1,17 +1,3 @@
 runtime_mode: managed
-active_changes:
-  - change_id: phase11-gpui-wayland
-    state: awaiting_archive_approval
-    updated_at: 2026-11-13T09:29:35.378Z
-recent_events:
-  - at: 2026-11-13T09:29:35.378Z
-    event: qa_passed
-    detail: tauri-retirement
-    change_id: phase11-gpui-wayland
-  - at: 2026-11-13T09:29:35.378Z
-    event: archive_ready
-    change_id: phase11-gpui-wayland
-  - at: 2026-11-13T09:27:38.798Z
-    event: hc_worker_started
-    detail: "rev-tauri-retirement-82lpp:t72: claude --model claude-sonnet-5-5 -> t6t"
-    change_id: phase11-gpui-wayland
+active_changes: []
+recent_events: []

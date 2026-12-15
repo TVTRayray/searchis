@@ -1,7 +1,7 @@
 change_id: phase11-gpui-wayland
-state: awaiting_archive_approval
+state: archived
 created_at: 2026-11-11T03:32:13.145Z
-updated_at: 2026-11-13T09:29:35.378Z
+updated_at: 2026-12-15T01:17:34.229Z
 specs:
   - id: app-architecture
     title: G1 Cargo workspace 与 searchis-core 抽取
@@ -447,5 +447,8 @@ history:
     detail: tauri-retirement
   - at: 2026-11-13T09:29:35.378Z
     event: archive_ready
+  - at: 2026-12-15T01:17:34.229Z
+    event: archive_completed
+    detail: Merged 12 Delta Spec file(s).
 labels:
   - migration
